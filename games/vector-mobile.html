@@ -92,6 +92,13 @@
   #steerUI:before{content:'';position:absolute;left:50%;top:10px;bottom:10px;border-left:1px dashed var(--dred)}
   #knob{position:absolute;top:50%;left:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border:2px solid var(--yel);border-radius:50%;background:color-mix(in srgb,var(--yel) 12%,transparent);box-shadow:0 0 12px color-mix(in srgb,var(--yel) 40%,transparent)}
   #steerHint{position:absolute;bottom:calc(var(--sb) + 88px);left:calc(var(--sl) + 18px);font-size:12px;letter-spacing:.2em;color:var(--red);pointer-events:none}
+  .row.modes{gap:6px;flex-wrap:nowrap} .row.modes .btn{flex:1 1 0;min-width:0;padding:10px 4px;font-size:13px}
+  .btn.pick.sel{background:var(--yel);color:var(--bg)}
+  .modeDesc{min-height:2.6em;margin:4px auto 8px;max-width:520px;color:var(--yel);opacity:.85;font-size:13px;line-height:1.35}
+  #btnFire{display:none;right:calc(var(--sr) + 22px);bottom:calc(var(--sb) + clamp(120px,30vmin,160px));width:clamp(64px,16vmin,84px);height:clamp(64px,16vmin,84px);border:2px solid var(--acc);color:var(--acc);font-size:13px}
+  body.m-shooter #btnFire{display:block}
+  #btnFire.on{background:color-mix(in srgb,var(--acc) 35%,transparent)}
+  #touch.swap #btnFire{right:auto;left:calc(var(--sl) + 22px)}
   .tbtn{position:absolute;font-family:'Share Tech Mono',monospace;background:rgba(0,0,0,.35);touch-action:none;border-radius:50%;letter-spacing:.1em}
   #btnBurn{right:calc(var(--sr) + 20px);bottom:calc(var(--sb) + 22px);width:clamp(88px,22vmin,120px);height:clamp(88px,22vmin,120px);border:2px solid var(--yel);color:var(--yel);font-size:16px}
   #btnBrake{right:calc(var(--sr) + clamp(118px,28vmin,156px));bottom:calc(var(--sb) + 30px);width:clamp(60px,15vmin,80px);height:clamp(60px,15vmin,80px);border:1px solid var(--red);color:var(--red);font-size:13px}
@@ -224,6 +231,7 @@
     <div id="steerUI"><div id="knob"></div></div>
     <button class="tbtn" id="btnBrake">BRAKE</button>
     <button class="tbtn" id="btnBurn">BURN</button>
+    <button class="tbtn" id="btnFire">FIRE</button>
   </div>
 
   <div id="wildWarn" class="ov hidden"><div class="panel">
@@ -237,8 +245,13 @@
     <div class="panel">
       <div class="logo">VECTOR</div>
       <div class="logo2">LINE</div>
-      <p>An endless wireframe tunnel and a clock that never stops.</p>
-      <p class="red">Follow the glowing dots through loops, corkscrews, jumps and barrier walls. Climbs slow you down, drops speed you up, and jump ramps need speed.</p>
+      <p class="red">Follow the glowing dots through loops, corkscrews and jumps. Climbs slow you down, drops speed you up, and jump ramps need speed.</p>
+      <div class="row modes">
+        <button class="btn pick" data-mode="shooter">SHOOTER</button>
+        <button class="btn pick sel" data-mode="trial">TIME TRIAL</button>
+        <button class="btn pick" data-mode="cruise">CRUISE</button>
+      </div>
+      <p class="modeDesc" id="modeDesc"></p>
 
       <div class="row">
         <button class="btn main" id="goStart" style="min-width:60%;font-size:18px;padding:14px">TAP TO START</button>
@@ -274,13 +287,13 @@
 
   <div id="over" class="ov hidden">
     <div class="panel">
-      <h2>TIME UP</h2>
+      <h2 id="oTitle">TIME UP</h2>
       <p id="oText"></p>
       <table>
-        <tr><td>DISTANCE</td><td class="r" id="oDist"></td></tr>
-        <tr><td>GATES CLEARED</td><td class="r" id="oGates"></td></tr>
-        <tr><td>TOP SPEED</td><td class="r" id="oTop"></td></tr>
-        <tr><td>BEST DISTANCE</td><td class="r" id="oBest"></td></tr>
+        <tr><td id="oL1">DISTANCE</td><td class="r" id="oDist"></td></tr>
+        <tr><td id="oL2">GATES CLEARED</td><td class="r" id="oGates"></td></tr>
+        <tr><td id="oL3">TOP SPEED</td><td class="r" id="oTop"></td></tr>
+        <tr><td id="oL4">BEST DISTANCE</td><td class="r" id="oBest"></td></tr>
       </table>
       <div class="row"><button class="btn main" id="oAgain">RUN AGAIN</button><button class="btn red" id="oMenu">MENU</button></div>
     </div>
@@ -318,6 +331,14 @@ const CFG = {
 };
 
 const TAU = Math.PI * 2;
+/* game types */
+const MODES = {
+  shooter: { name: 'SHOOTER', desc: 'Hunter drones fly the tunnel ahead of you, sowing mines in your path. Shoot them down for points. Every hit costs a shield, and each gate gives one back.' },
+  trial: { name: 'TIME TRIAL', desc: 'Race the clock. Reach each gate before time runs out to earn more seconds. Mines and barrier walls stand in the way.' },
+  cruise: { name: 'CRUISE', desc: 'No clock, no mines, no walls. Just the tunnel, the stars and the dotted line, for as long as you like.' }
+};
+const MODE_KEYS = ['shooter', 'trial', 'cruise'];
+const SHOT = { SPEED: 260, LIFE: 1.5, COOL: 0.16, SHIELDS: 5, DRONE_LEAD: 320, DRONE_MAX: 3 };
 const R = 12;              // tube radius
 const DS = 2;              // track sample spacing
 const SIDES = 32;          // wireframe sides around the tube
@@ -1077,7 +1098,7 @@ class Track {
    ========================================================================= */
 const lineMat = (c, extra = {}) => new THREE.LineBasicMaterial(Object.assign({ color: c }, extra));
 const fillMat = () => new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-const MAT = { blueF: fillMat(), grnF: fillMat(), yel: lineMat(YEL), red: lineMat(RED), dred: lineMat(DRED), blue: lineMat(BLUE), blue2: lineMat(0xbfe0ff), grn: lineMat(GREEN), grn2: lineMat(0xc4ffd6) };
+const MAT = { foe: lineMat(0xc04bff), blueF: fillMat(), grnF: fillMat(), yel: lineMat(YEL), red: lineMat(RED), dred: lineMat(DRED), blue: lineMat(BLUE), blue2: lineMat(0xbfe0ff), grn: lineMat(GREEN), grn2: lineMat(0xc4ffd6) };
 const _edges = new Map();
 function edgesOf(geo) { if (!_edges.has(geo)) _edges.set(geo, new THREE.EdgesGeometry(geo, 1)); return _edges.get(geo); }
 function wire(parent, geo, mat, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
@@ -1110,7 +1131,10 @@ const G = (() => {
     fin: new THREE.BoxGeometry(0.12, 0.8, 1.0), ex: new THREE.BoxGeometry(0.42, 0.36, 0.3),
     flameW: new THREE.WireframeGeometry(flame), pad: segGeo(pad),
     star: new THREE.OctahedronGeometry(0.9), mine: new THREE.OctahedronGeometry(1.4), mineCore: new THREE.OctahedronGeometry(0.5),
-    gateA: circleGeo(R - 0.4), gateB: circleGeo(R - 1.4)
+    gateA: circleGeo(R - 0.4), gateB: circleGeo(R - 1.4),
+    drone: new THREE.OctahedronGeometry(1.3), droneCore: new THREE.OctahedronGeometry(0.45),
+    droneFins: segGeo([-3.2, 0, 0.6, -1.0, 0, -0.4, 3.2, 0, 0.6, 1.0, 0, -0.4, -3.2, 0, 0.6, -2.6, 0, -1.2, 3.2, 0, 0.6, 2.6, 0, -1.2, 0, 1.1, 0.8, 0, -0.2, -0.8]),
+    bolt: segGeo([0, 0, -3.2, 0, 0, 3.2, -0.25, 0, 2.2, 0.25, 0, 2.2])
   };
 })();
 
@@ -1355,6 +1379,7 @@ class Hazards {
       for (const [n, w] of entries) { r -= w; if (r <= 0) { name = n; break; } }
       if ((name === 'wall' || name === 'chicane') && (tr.isOpen(s) || tr.isOpen(s + 110))) name = 'stars';
       if (name === 'corkscrew' && (tr.isOpen(s) || tr.isOpen(s + 200))) name = 'mines';
+      if (this.g.mode === 'cruise' && name !== 'pads' && name !== 'stars') name = rng() < 0.6 ? 'stars' : 'pads';
       this.spawnS += this.pattern(name, s, rng, zi.level) + lerp(zi.gap[0], zi.gap[1], rng());
     }
   }
@@ -1453,6 +1478,106 @@ class Hazards {
 /* =========================================================================
    GAME
    ========================================================================= */
+/* =========================================================================
+   SHOOTER  -  hunter drones that fly ahead and drop mines; players fire bolts down the tube
+   ========================================================================= */
+class Combat {
+  constructor(game) { this.g = game; this.scene = game.scene; this.drones = []; this.bolts = []; this.spawnT = 0; }
+  clear() {
+    for (const d of this.drones) this.scene.remove(d.obj);
+    for (const b of this.bolts) this.scene.remove(b.obj);
+    this.drones = []; this.bolts = [];
+  }
+  begin() { this.clear(); this.spawnT = 2.5; }
+  makeDrone() {
+    const g = new THREE.Group(), body = new THREE.Group();
+    wire(body, G.drone, MAT.foe, 0, 0, 0, 1.3, 0.7, 1.9); wire(body, G.droneCore, MAT.yel);
+    body.add(new THREE.LineSegments(G.droneFins, MAT.foe));
+    body.scale.setScalar(1.7); g.add(body); g.userData.body = body; this.scene.add(g); return g;
+  }
+  fire(q) {
+    const p = q.player, obj = new THREE.LineSegments(G.bolt, q.idx === 0 ? MAT.blue2 : MAT.grn2);
+    this.scene.add(obj);
+    this.bolts.push({ q, s: p.s + 3, theta: p.theta, v: p.speed + SHOT.SPEED, life: SHOT.LIFE, obj });
+    this.g.sound.tone('square', 1500, 420, 0.09, 0.045);
+  }
+  level() { return Math.max(0, ...this.g.act.map(q => q.gate)); }
+  update(dt) {
+    const g = this.g, tr = g.track, live = g.act.filter(q => !q.out), lvl = this.level();
+    if (!live.length) return;
+    const lead = live.reduce((a, b) => (b.player.s > a.player.s ? b : a));
+    const minS = Math.min(...g.act.map(q => q.player.s));
+    // new drones appear far ahead of the leader
+    this.spawnT -= dt;
+    if (this.spawnT <= 0 && this.drones.length < SHOT.DRONE_MAX + Math.floor(lvl / 2)) {
+      const lp = lead.player, s = lp.s + SHOT.DRONE_LEAD + Math.random() * 140, base = wrapAng(lp.theta + (Math.random() - 0.5) * 2.4);
+      this.drones.push({ s, base, theta: base, v: lp.speed, hp: lvl >= 3 ? 2 : 1, t: Math.random() * 6, dropT: 1.5 + Math.random() * 1.5, flash: 0, obj: this.makeDrone() });
+      this.spawnT = Math.max(1.1, 3.4 - lvl * 0.18) + Math.random() * 1.2;
+    }
+    for (const d of this.drones) {
+      // hunt the nearest player: keep a little slower than them so they close in, weave across their lane
+      let tq = live[0]; for (const q of live) if (Math.abs(q.player.s - d.s) < Math.abs(tq.player.s - d.s)) tq = q;
+      const tp = tq.player;
+      d.v = lerp(d.v, Math.max(40, tp.speed * (0.78 + Math.min(0.12, lvl * 0.012))), Math.min(1, dt * 0.8));
+      d.s += d.v * dt; d.t += dt;
+      d.base = wrapAng(d.base + wrapAng(tp.theta - d.base) * Math.min(1, dt * 0.35));
+      d.theta = wrapAng(d.base + Math.sin(d.t * (1.1 + lvl * 0.05)) * 0.75);
+      if (tr.isOpen(d.s)) d.theta = clampOpen(d.theta);
+      tr.ensure(d.s + 50);
+      tr.place(d.obj, d.s, d.theta, 2.6);
+      d.obj.userData.body.rotation.z = Math.sin(d.t * 2.3) * 0.5;
+      d.flash = Math.max(0, d.flash - dt); d.obj.visible = d.flash <= 0 || Math.floor(d.flash * 30) % 2 === 0;
+      // sow mines ahead of the players
+      d.dropT -= dt;
+      if (d.dropT <= 0 && d.s > tp.s + 70 && !tr.jumpAt(d.s)) { g.haz.add('mine', d.s, d.theta); d.dropT = Math.max(1.2, 2.6 - lvl * 0.1) + Math.random(); }
+      // ram
+      for (const q of live) {
+        const p = q.player;
+        if (Math.abs(d.s - p.s) < 2.6 && angDiff(d.theta, p.theta) < 0.22) { d.hp = 0; d.rammed = true; g.crash(q.idx); }
+      }
+    }
+    // bolts
+    for (const b of this.bolts) {
+      const s0 = b.s; b.s += b.v * dt; b.life -= dt;
+      if (b.life <= 0) continue;
+      tr.place(b.obj, b.s, b.theta, 1.3);
+      for (const d of this.drones) {
+        if (d.hp <= 0) continue;
+        if (d.s > s0 - 3 && d.s < b.s + 3 && angDiff(d.theta, b.theta) < 0.24) {
+          b.life = 0; d.hp--; d.flash = 0.25; d.killer = b.q;
+          g.sparks.burst(d.obj.position, 8, YEL, 10);
+          break;
+        }
+      }
+      if (b.life <= 0) continue;
+      for (const e of g.haz.list) {   // bolts also clear mines
+        if (!e.alive || e.type !== 'mine') continue;
+        if (e.s > s0 - 2 && e.s < b.s + 2 && angDiff(e.theta, b.theta) < 0.2) {
+          e.alive = false; e.obj.visible = false; b.life = 0;
+          g.sparks.burst(e.obj.position, 14, RED, 12); g.sound.explode(false);
+          b.q.score += 10; break;
+        }
+      }
+    }
+    this.bolts = this.bolts.filter(b => { if (b.life > 0) return true; this.scene.remove(b.obj); return false; });
+    // dead and escaped drones
+    this.drones = this.drones.filter(d => {
+      if (d.hp <= 0) {
+        g.sparks.burst(d.obj.position, 34, 0xc04bff, 20); g.sound.explode(false);
+        if (!d.rammed && d.killer) {
+          const q = d.killer, pts = 100 + 25 * q.gate;
+          q.score += pts; q.kills++;
+          g.pmsg(q.idx, `+${pts}`, 'DRONE DOWN', 700);
+          if (Math.random() < 0.4) g.haz.add('star', d.s, d.theta);
+        }
+        this.scene.remove(d.obj); return false;
+      }
+      if (d.s < minS - 50) { this.scene.remove(d.obj); return false; }
+      return true;
+    });
+  }
+}
+
 class Game {
   constructor() {
     this.canvas = document.getElementById('game');
@@ -1475,6 +1600,10 @@ class Game {
     this.sparks = new Sparks(this.scene);
     this.player = new Player(this.scene); this.player.obj.visible = false;
     this.haz = new Hazards(this);
+    this.combat = new Combat(this);
+    // the shooter is written for split screen, so the one player is presented as a one-entry list
+    this.q = { idx: 0, player: this.player, gate: 0, score: 0, kills: 0, shield: SHOT.SHIELDS, out: false, fireT: 0 };
+    this.mode = MODES[storeGet('vector_mode', 'trial')] ? storeGet('vector_mode', 'trial') : 'trial';
 
     let st = {}; try { st = JSON.parse(storeGet('vector_m_settings', '{}') || '{}'); } catch (e) {}
     this.settings = { glow: st.glow === true, sound: st.sound !== false, tilt: st.tilt === true, swap: st.swap === true };
@@ -1489,7 +1618,7 @@ class Game {
     document.getElementById('themePause').innerHTML = themeRowHTML('tp');
     const ins = document.getElementById('instr'); ins.outerHTML = INSTR_HTML;
     this.dash = instrInit(document.getElementById('hud'));
-    this.bindInput(); this.applySettings(); this.onResize();
+    this.bindInput(); this.applySettings(); this.setMode(this.mode); this.onResize();
     this.applyTheme(parseInt(storeGet('vector_theme', '0'), 10) || 0);
     window.addEventListener('resize', () => this.onResize());
     this.refreshTitle();
@@ -1497,6 +1626,15 @@ class Game {
     this.loop = this.loop.bind(this); requestAnimationFrame(this.loop);
   }
 
+  get act() { return [this.q]; }
+  pmsg(i, title, sub, ms) { this.msg(title, sub, ms); }
+  setMode(m) {
+    this.mode = m; storeSet('vector_mode', m);
+    document.querySelectorAll('.row.modes .btn').forEach(b => b.classList.toggle('sel', b.dataset.mode === m));
+    document.getElementById('modeDesc').textContent = MODES[m].desc;
+    MODE_KEYS.forEach(k => document.body.classList.toggle('m-' + k, k === m));
+    this.refreshTitle && this.refreshTitle();
+  }
   zones(seed) {
     // each checkpoint zone gets a random layout style and is a little harder than the last
     const rng = mulberry32((seed ^ 0x9e3779b9) >>> 0), order = [];
@@ -1627,12 +1765,17 @@ class Game {
       const c = e.code;
       if (c === 'KeyM') this.toggleSetting('sound');
       if (c === 'KeyF') this.toggleFullscreen();
+      if (this.state === 'TITLE' && (c === 'ArrowUp' || c === 'ArrowDown')) {
+        const i = MODE_KEYS.indexOf(this.mode), d = c === 'ArrowUp' ? -1 : 1;
+        this.setMode(MODE_KEYS[(i + d + MODE_KEYS.length) % MODE_KEYS.length]);
+      }
       this.onAction({ confirm: c === 'Enter' || c === 'NumpadEnter', pause: c === 'KeyP', menu: c === 'Escape' });
     });
     window.addEventListener('keyup', e => { this.keys[e.code] = false; });
     window.addEventListener('blur', () => { this.keys = {}; if (this.state === 'PLAY' || this.state === 'COUNTDOWN') this.setPause(true); });
     const tap = (id, fn) => document.getElementById(id).addEventListener('click', e => { e.stopPropagation(); this.sound.init(); fn(); });
-    tap('goStart', () => this.startRun()); tap('oAgain', () => this.startRun()); tap('oMenu', () => this.toTitle());
+    tap('goStart', () => this.startRun());
+    document.querySelectorAll('.row.modes .btn').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this.sound.init(); this.setMode(b.dataset.mode); })); tap('oAgain', () => this.startRun()); tap('oMenu', () => this.toTitle());
     tap('setGlow', () => this.toggleSetting('glow')); tap('pGlow', () => this.toggleSetting('glow'));
     tap('setTilt', () => this.toggleSetting('tilt')); tap('pTilt', () => this.toggleSetting('tilt'));
     tap('setSwap', () => this.toggleSetting('swap')); tap('pSwap', () => this.toggleSetting('swap'));
@@ -1654,7 +1797,7 @@ class Game {
       el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off);
       el.addEventListener('contextmenu', e => e.preventDefault());
     };
-    hold('btnBrake', 'brake'); hold('btnBurn', 'burn');
+    hold('btnBrake', 'brake'); hold('btnBurn', 'burn'); hold('btnFire', 'fire');
     // floating thumb stick: wherever the thumb lands becomes centre
     const zone = document.getElementById('steerZone'), knob = document.getElementById('knob');
     let sid = null, sx = 0;
@@ -1675,7 +1818,7 @@ class Game {
     else if (st === 'OVER' && a.confirm) this.startRun();
   }
   readGamepad() {
-    const out = { steer: 0, brake: false, burn: false };
+    const out = { steer: 0, brake: false, burn: false, fire: false };
     let gp = null;
     try { for (const g of (navigator.getGamepads ? navigator.getGamepads() : [])) if (g && g.connected) { gp = g; break; } } catch (e) {}
     if (!gp) return out;
@@ -1685,6 +1828,7 @@ class Game {
     if (btn(14)) out.steer = -1; if (btn(15)) out.steer = 1;
     out.brake = btn(6) || btn(13);
     out.burn = btn(0) || btn(4) || btn(7) || btn(12);
+    out.fire = btn(2) || btn(5) || btn(1);
     const start = btn(9), was = this.padPrev.start; this.padPrev.start = start;
     if (start && !was) this.onAction(this.state === 'PLAY' || this.state === 'COUNTDOWN' ? { pause: true } : { confirm: true });
     return out;
@@ -1699,7 +1843,8 @@ class Game {
     else if (this.steerTouch) steer = clamp(steer + this.steerTouch, -1, 1);
     const brake = !!(k.KeyS || k.ArrowDown || this.touch.brake || pad.brake);
     const burn = !brake && !!(k.ArrowUp || k.KeyW || this.touch.burn || pad.burn);
-    return { steer, brake, burn };
+    const fire = !!(k.Space || k.KeyE || this.touch.fire || pad.fire);
+    return { steer, brake, burn, fire };
   }
 
   /* ---------- flow ---------- */
@@ -1713,11 +1858,12 @@ class Game {
     this.updateFsButtons();
   }
   refreshTitle() {
-    const best = parseInt(storeGet('vector_best', '0'), 10) || 0;
-    document.getElementById('tBest').textContent = best ? `BEST DISTANCE ${best.toLocaleString()} M` : '';
+    const m = this.mode, k = m === 'shooter' ? 'vector_m_best_shoot' : (m === 'cruise' ? 'vector_m_best_cruise' : 'vector_best');
+    const best = parseInt(storeGet(k, '0'), 10) || 0;
+    document.getElementById('tBest').textContent = !best ? '' : (m === 'shooter' ? `HIGH SCORE ${best.toLocaleString()}` : (m === 'cruise' ? `LONGEST CRUISE ${best.toLocaleString()} M` : `BEST DISTANCE ${best.toLocaleString()} M`));
   }
   toTitle() {
-    this.state = 'TITLE'; this.haz.clear(); this.player.obj.visible = false; this.player.trails.forEach(t => t.reset());
+    this.state = 'TITLE'; this.haz.clear(); this.combat.clear(); this.player.obj.visible = false; this.player.trails.forEach(t => t.reset());
     this.keys = {}; this.touch = {};
     this.sound.setEngine(0, false);
     ['msg', 'sub'].forEach(id => { document.getElementById(id).style.opacity = 0; });
@@ -1728,8 +1874,11 @@ class Game {
     const seed = Math.floor(Math.random() * 1e9);
     this.track.reset(seed, ZONE, this.zones(seed));
     this.startS = 30; this.gate = 0; this.nextGate = ZONE; this.timeLeft = CFG.START_TIME; this.lastTick = 99; this.topSpeed = 0;
-    this.best = parseInt(storeGet('vector_best', '0'), 10) || 0;
-    this.haz.begin(seed * 3 + 1, this.startS);
+    this.bestKey = this.mode === 'shooter' ? 'vector_m_best_shoot' : (this.mode === 'cruise' ? 'vector_m_best_cruise' : 'vector_best');
+    this.best = parseInt(storeGet(this.bestKey, '0'), 10) || 0;
+    this.haz.begin(seed * 3 + 1, this.startS); this.combat.begin();
+    Object.assign(this.q, { gate: 0, score: 0, kills: 0, shield: SHOT.SHIELDS, out: false, fireT: 0 }); this.elapsed = 0; this.crashes = 0;
+    this.dash.clock.querySelector('.cl').textContent = this.mode === 'shooter' ? 'SCORE' : (this.mode === 'cruise' ? 'TIME FLOWN' : 'TIME');
     this.track.ensure(this.startS + 2200); this.haz.spawnAhead(this.startS + 1500);
     this.player.reset(this.startS, this.track.pathTheta(this.startS));
     this.player.pose(this.track);
@@ -1785,7 +1934,19 @@ class Game {
   }
   gameOver() {
     this.state = 'OVER'; this.timeLeft = 0;
-    const dist = Math.max(0, Math.round(this.player.s - this.startS)), isBest = dist > this.best;
+    const dist = Math.max(0, Math.round(this.player.s - this.startS)), sh = this.mode === 'shooter';
+    const L = (id, v) => { document.getElementById(id).textContent = v; };
+    L('oTitle', sh ? 'SHIELDS DOWN' : 'TIME UP');
+    L('oL1', sh ? 'SCORE' : 'DISTANCE'); L('oL2', sh ? 'DRONES DOWN' : 'GATES CLEARED'); L('oL3', sh ? 'DISTANCE' : 'TOP SPEED'); L('oL4', sh ? 'HIGH SCORE' : 'BEST DISTANCE');
+    if (sh) {
+      const sc = this.q.score, isBest = sc > this.best;
+      if (isBest) { this.best = sc; storeSet(this.bestKey, String(sc)); }
+      L('oText', isBest ? 'New high score!' : 'The hunters got you.');
+      L('oDist', sc.toLocaleString()); L('oGates', String(this.q.kills)); L('oTop', `${dist.toLocaleString()} M`); L('oBest', this.best.toLocaleString());
+      this.show('over'); this.sound.setEngine(0, false); this.sound.explode(true); this.buzz([60, 60, 120]); this.keepAwake(false);
+      return;
+    }
+    const isBest = dist > this.best;
     if (isBest) { this.best = dist; storeSet('vector_best', String(dist)); }
     document.getElementById('oText').textContent = isBest ? 'New best distance!' : 'The clock caught you before the next gate.';
     document.getElementById('oDist').textContent = `${dist.toLocaleString()} M`;
@@ -1809,7 +1970,8 @@ class Game {
     const p = this.player;
     this.sparks.burst(pos, 12, YEL, 12); this.sound.star();
     p.fuel = Math.min(100, p.fuel + CFG.STAR_FUEL);
-    if (this.state === 'PLAY') this.timeLeft += CFG.STAR_TIME;
+    if (this.state === 'PLAY' && this.mode === 'trial') this.timeLeft += CFG.STAR_TIME;
+    if (this.mode === 'shooter') this.q.score += 5;
     const bf = this.dash.tempT; bf.classList.add('gain'); clearTimeout(this.gainT); this.gainT = setTimeout(() => bf.classList.remove('gain'), 160);
   }
   crash() {
@@ -1818,6 +1980,13 @@ class Game {
     p.base *= 0.42; p.boost = 0; p.burn = 0; p.invuln = 1.0; p.vt *= 0.3;
     this.sound.crash(); this.shakeT = 0.35; this.flash('hurt', 1); this.buzz(70);
     this.sparks.burst(p.obj.position, 30, RED, 18);
+    this.loseShield();
+  }
+  loseShield() {
+    if (this.mode !== 'shooter' || this.state !== 'PLAY' || this.q.out) return;
+    this.q.shield--;
+    if (this.q.shield <= 0) { this.q.out = true; this.overT = 1.2; this.msg('SHIELDS DOWN', '', 1200); this.sound.explode(true); }
+    else this.msg('HIT', this.q.shield === 1 ? 'LAST SHIELD' : `${this.q.shield} SHIELDS LEFT`, 900);
   }
 
   /* ---------- UI helpers ---------- */
@@ -1837,11 +2006,15 @@ class Game {
   updateHUD() {
     const p = this.player, t = Math.max(0, this.timeLeft), dist = Math.max(0, p.s - this.startS);
     this.setHTML('hDist', `${(dist / 1000).toFixed(1)}<small> KM</small>`);
-    this.setText('hBest', this.best ? `BEST ${this.best.toLocaleString()} M` : '');
+    if (this.mode === 'shooter') this.setHTML('hBest', `SHIELD ${'&#9670;'.repeat(Math.max(0, this.q.shield))}${'&#9671;'.repeat(Math.max(0, SHOT.SHIELDS - this.q.shield))}`);
+    else this.setHTML('hBest', this.best ? (this.mode === 'cruise' ? `LONGEST ${this.best.toLocaleString()} M` : `BEST ${this.best.toLocaleString()} M`) : '');
     const zi = this.track.zone(this.track.zoneOf(p.s));
     this.setText2(this.dash.gname, 'gname', `GATE ${this.gate + 1} · ${zi.styleName}`);
     this.setHTML('hSpeed', `${Math.round(p.speed * 3.2)}<small> KM/H</small>`);
-    instrUpdate(this.dash, p, this.timeLeft, Math.max(0, this.nextGate - p.s), this.lineT > 0.3, this.state === 'PLAY', false);
+    const tr = this.mode === 'trial';
+    instrUpdate(this.dash, p, tr ? this.timeLeft : 999, Math.max(0, this.nextGate - p.s), this.lineT > 0.3, tr && this.state === 'PLAY', false);
+    if (this.mode === 'shooter') segSet(this.dash.main, String(Math.min(9999, this.q.score)));
+    else if (this.mode === 'cruise') { const e = this.elapsed || 0, m = Math.floor(e / 60); segSet(this.dash.main, m > 0 ? `${Math.min(99, m)}.${String(Math.floor(e % 60)).padStart(2, '0')}` : e.toFixed(1)); }
   }
 
   /* ---------- camera & world ---------- */
@@ -1886,7 +2059,15 @@ class Game {
     const p = this.player, tr = this.track;
     tr.ensure(p.s + 2000);
     this.haz.spawnAhead(p.s + 1500);
-    p.update(dt, this.readInput(), tr);
+    const inp = this.readInput();
+    if (this.q.out) { inp.burn = false; inp.brake = true; inp.fire = false; }
+    p.update(dt, inp, tr);
+    this.q.gate = this.gate; this.elapsed += dt;
+    if (this.mode === 'shooter') {
+      this.q.fireT -= dt;
+      if (inp.fire && this.q.fireT <= 0 && !this.q.out) { this.q.fireT = SHOT.COOL; this.combat.fire(this.q); }
+      this.combat.update(dt);
+    }
     if (p.ignited) { this.sound.ignite(); this.shakeT = Math.max(this.shakeT, 0.12); }
     const heatEl = document.getElementById('heat');
     if (p.overheated) { this.sound.overheat(); this.sound.crash(); this.msg('OVERHEAT', 'ENGINE SEIZED · COOLING DOWN', 2200); this.shakeT = 0.45; this.buzz([120, 60, 120]); heatEl.classList.add('on', 'bang'); }
@@ -1899,7 +2080,7 @@ class Game {
       const [, ge] = tr.gapEdges(p.s);
       p.s = p.prevS = ge + 4; p.base *= 0.45; p.boost = 0; p.burn = 0; p.invuln = 1.0;
       this.sound.crash(); this.shakeT = 0.35; this.flash('hurt', 1); this.buzz(80);
-      this.msg('TOO SHORT', 'HIT THE RAMP FASTER', 1200);
+      this.msg('TOO SHORT', 'HIT THE RAMP FASTER', 1200); this.loseShield();
     }
     // riding the dotted line gives a steady push
     const onLine = angDiff(p.theta, tr.pathTheta(p.s)) < 0.12;
@@ -1908,8 +2089,20 @@ class Game {
     this.haz.update(dt);
     this.topSpeed = Math.max(this.topSpeed, p.speed);
 
-    this.timeLeft -= dt;
-    if (p.s >= this.nextGate) {
+    if (this.mode === 'trial') this.timeLeft -= dt;
+    if (this.mode !== 'trial' && p.s >= this.nextGate) {
+      this.gate++; this.nextGate += ZONE; this.sound.finish(); this.flash('flash', 0.25); this.buzz(30);
+      if (this.mode === 'shooter') {
+        const pts = 250 * this.gate; this.q.score += pts; this.q.shield = Math.min(SHOT.SHIELDS, this.q.shield + 1);
+        this.msg('CHECKPOINT', `+${pts}  ·  SHIELD RESTORED`, 1600);
+      } else {
+        const d = Math.round(p.s - this.startS);
+        if (d > this.best) { this.best = d; storeSet(this.bestKey, String(d)); }
+        this.msg(`GATE ${this.gate}`, tr.zone(tr.zoneOf(p.s + 10)).styleName, 1600);
+      }
+    }
+    if (this.mode === 'shooter' && this.q.out) { this.overT -= dt; if (this.overT <= 0) return this.gameOver(); }
+    if (this.mode === 'trial' && p.s >= this.nextGate) {
       this.gate++;
       const bonus = Math.max(10, Math.round(24 - this.gate * 1.2));
       this.timeLeft += bonus; this.nextGate += ZONE;
@@ -1917,11 +2110,11 @@ class Game {
       this.buzz(30);
       this.msg('CHECKPOINT', `+${bonus} SEC  ·  ${tr.zone(tr.zoneOf(p.s + 10)).styleName}`, 1600);
     }
-    if (this.timeLeft < 8 && this.timeLeft > 0) {
+    if (this.mode === 'trial' && this.timeLeft < 8 && this.timeLeft > 0) {
       const sec = Math.ceil(this.timeLeft);
       if (sec !== this.lastTick) { this.lastTick = sec; this.sound.count(false); }
     }
-    if (this.timeLeft <= 0) return this.gameOver();
+    if (this.mode === 'trial' && this.timeLeft <= 0) return this.gameOver();
 
     const bfrac = p.burn / CFG.BURN_ADD;
     this.updateCamera(dt, p.s, p.theta, p.speed, bfrac);
@@ -1939,7 +2132,7 @@ class Game {
     this.sound.setEngine(0.1, true);
     this.player.pose(this.track);
     this.haz.update(0);
-    if (this.countT <= 0) { this.state = 'PLAY'; this.msg('GO!', '', 700); this.sound.count(true); this.player.base = 15; }
+    if (this.countT <= 0) { this.state = 'PLAY'; this.msg(this.mode === 'shooter' ? 'HUNT!' : (this.mode === 'cruise' ? 'ENJOY THE RIDE' : 'GO!'), this.mode === 'shooter' ? 'TAP FIRE TO SHOOT' : '', 900); this.sound.count(true); this.player.base = 15; }
     this.updateCamera(dt, this.player.s, this.player.theta, 0);
     this.updateHUD();
   }
