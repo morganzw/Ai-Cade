@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo Slide Puzzle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, tactile, a toy you pick up and fidget with.
+   IDEA: the vintage plastic slide puzzle from a party bag, red frame, chunky tiles.
+   PICTURE: the puzzle itself, large, in its red moulded housing at the top.
+   COLOUR and TYPE: tomato-red housing, warm paper ground, sunshine-yellow accent; Rubik throughout.
+   LAYOUT: title, board in its frame, stats strip, then controls in one calm column. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3efe8,#171311);--ink:light-dark(#22170f,#f4ece2);--soft:light-dark(#6d5f53,#b8aa9c);
+  --frame:#d63a2a;--frame-d:#a3261a;--frame-l:#ef6a55;--sun:#ffc63a;--well:light-dark(#3a1510,#250b07);
+  --card:light-dark(#fffaf3,#231c18);--line:light-dark(#e2d8cb,#3a302a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+main{max-width:620px;margin:0 auto;padding:clamp(16px,4vw,40px) max(4vw,14px) 48px}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.05;font-weight:800;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--soft);margin:0 0 18px}
+.housing{background:linear-gradient(160deg,var(--frame-l),var(--frame) 35%,var(--frame-d));border-radius:22px;padding:clamp(10px,2.6vw,18px);
+  box-shadow:0 2px 0 rgba(255,255,255,.35) inset,0 -4px 0 rgba(0,0,0,.25) inset,0 18px 34px -14px rgba(90,20,10,.55)}
+.well{background:var(--well);border-radius:10px;padding:3px;box-shadow:0 3px 8px rgba(0,0,0,.55) inset}
+#board{position:relative;width:100%;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.tile{position:absolute;left:0;top:0;padding:1.5px;transition:transform .14s ease-out;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tile i{display:block;width:100%;height:100%;border-radius:4px;background-repeat:no-repeat;
+  box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 -2px 0 rgba(0,0,0,.28) inset,0 2px 3px rgba(0,0,0,.4)}
+.tile b{position:absolute;left:6px;top:5px;font:600 12px/1 Rubik,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:3px 5px;border-radius:5px;display:none}
+.nums .tile b{display:block}
+.tile.blank{opacity:0;pointer-events:none;transition:opacity .5s}
+.solved .tile.blank{opacity:1}
+.solved .tile i{border-radius:0;box-shadow:none}
+.solved .tile{padding:0;transition:padding .4s,transform .14s}
+#peek{position:absolute;inset:0;background-size:100% 100%;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .15s}
+#peek.on{opacity:1}
+.stats{display:flex;gap:10px;margin:14px 0 6px;flex-wrap:wrap}
+.stat{flex:1 1 90px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.stat span{display:block;font-size:13px;color:var(--soft)}
+.stat strong{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+button,.btn{font:600 16px Rubik,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.primary{background:var(--frame);border-color:var(--frame-d);color:#fff;flex:1 1 160px}
+.grow{flex:1 1 120px}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+.btn{position:relative}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:18px}
+.panel h2{font-size:18px;margin:0 0 10px}
+.steppers{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.step label{display:block;font-size:13px;color:var(--soft);margin-bottom:4px}
+.step div{display:flex;align-items:center;gap:6px}
+.step button{width:44px;padding:0;flex:none;font-size:20px}
+.step output{flex:1;text-align:center;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chips button{min-height:40px;padding:0 12px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--sun);border-color:#d9a21c;color:#22170f}
+.toggle{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px;cursor:pointer}
+.toggle input{width:22px;height:22px;accent-color:var(--frame)}
+.note{font-size:13px;color:var(--soft);margin:8px 0 0}
+#win{position:fixed;inset:0;display:none;place-items:center;background:rgba(20,10,6,.55);padding:20px;z-index:5}
+#win.on{display:grid}
+#win .card{background:var(--card);border-radius:20px;padding:24px;max-width:340px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.4);animation:pop .35s ease-out}
+#win h2{font-size:32px;margin:0 0 6px;line-height:1.05}
+#win p{margin:0 0 16px;color:var(--soft)}
+#win .best{color:var(--frame);font-weight:600}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.tile,#win .card{transition:none;animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Photo slide puzzle</h1>
+  <p class="sub">Pick a photo, choose your grid, then slide the pieces back into place.</p>
+
+  <div class="housing"><div class="well"><div id="board" aria-label="Puzzle board"><div id="peek"></div></div></div></div>
+
+  <div class="stats">
+    <div class="stat"><span>Moves</span><strong id="moves">0</strong></div>
+    <div class="stat"><span>Time</span><strong id="time">0:00</strong></div>
+    <div class="stat"><span>Best for <em id="bestSize" style="font-style:normal">4×4</em></span><strong id="best">—</strong></div>
+  </div>
+
+  <div class="row">
+    <label class="btn primary">Choose photo<input id="file" type="file" accept="image/*"></label>
+    <button id="shuffle" class="grow">Shuffle</button>
+    <button id="peekBtn" class="grow" aria-label="Hold to see the finished picture">Hold to peek</button>
+  </div>
+
+  <section class="panel" aria-labelledby="gridH">
+    <h2 id="gridH">Grid</h2>
+    <div class="steppers">
+      <div class="step"><label for="colsOut">Columns</label><div><button data-d="cols,-1" aria-label="Fewer columns">−</button><output id="colsOut">4</output><button data-d="cols,1" aria-label="More columns">+</button></div></div>
+      <div class="step"><label for="rowsOut">Rows</label><div><button data-d="rows,-1" aria-label="Fewer rows">−</button><output id="rowsOut">4</output><button data-d="rows,1" aria-label="More rows">+</button></div></div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <label class="toggle"><input type="checkbox" id="nums"> Show tile numbers</label>
+    <p class="note">Tap any piece in the same row or column as the gap to slide it (and everything between). Arrow keys work too. Your photo stays on your device.</p>
+  </section>
+</main>
+
+<div id="win" role="dialog" aria-modal="true" aria-labelledby="winH"><div class="card">
+  <h2 id="winH">Solved!</h2><p id="winTxt"></p>
+  <div class="row" style="justify-content:center"><button id="again" class="primary">Play again</button><button id="close">Admire it</button></div>
+</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const board=$('board'),peek=$('peek');
+const MIN=2,MAX=10;
+let cols=4,rows=4,img=null,imgURL='',cells=[],tiles=[],moves=0,start=0,timer=0,solved=false,playing=false;
+
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const saved=store.get('sp-grid');if(saved){cols=saved.c;rows=saved.r}
+
+/* Built-in sample picture so the game is playable before choosing a photo */
+function sample(){
+  const c=document.createElement('canvas');c.width=c.height=900;const g=c.getContext('2d');
+  let gr=g.createLinearGradient(0,0,0,900);gr.addColorStop(0,'#ff8a5c');gr.addColorStop(.45,'#ffc63a');gr.addColorStop(.46,'#ffd76a');gr.addColorStop(1,'#ff9e6a');
+  g.fillStyle=gr;g.fillRect(0,0,900,900);
+  g.fillStyle='#fff3c4';g.beginPath();g.arc(620,330,120,0,7);g.fill();
+  const hills=[['#c0392b',520,.006,70],['#8e2a20',600,.009,55],['#5a1a14',700,.013,45],['#2e0e0a',800,.02,30]];
+  hills.forEach(([col,y,f,a],k)=>{g.fillStyle=col;g.beginPath();g.moveTo(0,900);for(let x=0;x<=900;x+=10)g.lineTo(x,y+Math.sin(x*f+k*2)*a+Math.sin(x*f*2.7)*a*.4);g.lineTo(900,900);g.fill()});
+  g.fillStyle='rgba(255,255,255,.85)';[[160,180,60],[260,150,45],[350,190,50]].forEach(([x,y,r])=>{g.beginPath();g.ellipse(x,y,r,r*.45,0,0,7);g.fill()});
+  g.strokeStyle='#2e0e0a';g.lineWidth=5;[[300,250],[340,270],[380,240]].forEach(([x,y])=>{g.beginPath();g.moveTo(x-16,y);g.quadraticCurveTo(x-6,y-12,x,y);g.quadraticCurveTo(x+6,y-12,x+16,y);g.stroke()});
+  const i=new Image();i.src=c.toDataURL('image/jpeg',.9);return i;
+}
+
+/* Crop the picture to the grid's shape and turn it into one image the tiles share */
+function prepare(){
+  const ar=cols/rows,w=img.naturalWidth,h=img.naturalHeight;
+  let sw=w,sh=w/ar;if(sh>h){sh=h;sw=h*ar}
+  const sx=(w-sw)/2,sy=(h-sh)/2,W=1200,H=Math.round(1200/ar);
+  const c=document.createElement('canvas');c.width=W;c.height=H;
+  c.getContext('2d').drawImage(img,sx,sy,sw,sh,0,0,W,H);
+  return new Promise(res=>c.toBlob(b=>{if(imgURL.startsWith('blob:'))URL.revokeObjectURL(imgURL);imgURL=URL.createObjectURL(b);res()},'image/jpeg',.9));
+}
+
+function build(){
+  board.style.aspectRatio=cols+'/'+rows;
+  board.querySelectorAll('.tile').forEach(t=>t.remove());
+  peek.style.backgroundImage=`url(${imgURL})`;
+  const n=cols*rows;tiles=[];
+  for(let id=0;id<n;id++){
+    const t=document.createElement('div');t.className='tile'+(id===n-1?' blank':'');
+    t.style.width=100/cols+'%';t.style.height=100/rows+'%';
+    const x=id%cols,y=Math.floor(id/cols);
+    t.innerHTML=`<i style="background-image:url(${imgURL});background-size:${cols*100}% ${rows*100}%;background-position:${cols>1?x/(cols-1)*100:0}% ${rows>1?y/(rows-1)*100:0}%"></i><b>${id+1}</b>`;
+    t.addEventListener('click',()=>tap(id));
+    board.appendChild(t);tiles.push(t);
+  }
+  cells=[...Array(n).keys()];
+}
+
+function place(){cells.forEach((id,i)=>{tiles[id].style.transform=`translate(${(i%cols)*100}%,${Math.floor(i/cols)*100}%)`})}
+
+function shuffle(){
+  const n=cols*rows;cells=[...Array(n).keys()];let b=n-1,prev=-1;
+  const steps=Math.max(60,n*25);
+  for(let s=0;s<steps||isSolved();s++){
+    const bx=b%cols,by=Math.floor(b/cols),opts=[];
+    if(bx>0)opts.push(b-1);if(bx<cols-1)opts.push(b+1);if(by>0)opts.push(b-cols);if(by<rows-1)opts.push(b+cols);
+    const f=opts.filter(o=>o!==prev),p=f[Math.random()*f.length|0];
+    [cells[b],cells[p]]=[cells[p],cells[b]];prev=b;b=p;
+  }
+  moves=0;solved=false;playing=false;clearInterval(timer);start=0;
+  board.classList.remove('solved');$('win').classList.remove('on');
+  place();stats();
+}
+
+function isSolved(){return cells.every((id,i)=>id===i)}
+
+function tap(id){
+  if(solved)return;
+  const i=cells.indexOf(id),b=cells.indexOf(cols*rows-1);
+  const ix=i%cols,iy=Math.floor(i/cols),bx=b%cols,by=Math.floor(b/cols);
+  let step;
+  if(iy===by&&ix!==bx)step=ix<bx?-1:1;else if(ix===bx&&iy!==by)step=iy<by?-cols:cols;else return;
+  let g=b;while(g!==i){const nx=g+step;cells[g]=cells[nx];g=nx}
+  cells[i]=cols*rows-1;
+  moves++;
+  if(!playing){playing=true;start=Date.now();timer=setInterval(stats,500)}
+  place();stats();
+  if(isSolved())win();
+}
+
+function key(e){
+  const b=cells.indexOf(cols*rows-1),bx=b%cols,by=Math.floor(b/cols);let t=-1;
+  if(e.key==='ArrowLeft'&&bx<cols-1)t=b+1;
+  if(e.key==='ArrowRight'&&bx>0)t=b-1;
+  if(e.key==='ArrowUp'&&by<rows-1)t=b+cols;
+  if(e.key==='ArrowDown'&&by>0)t=b-cols;
+  if(t>=0){e.preventDefault();tap(cells[t])}
+}
+
+const fmt=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const elapsed=()=>playing||solved?Date.now()-start:0;
+let endMs=0;
+function stats(){
+  $('moves').textContent=moves;
+  $('time').textContent=fmt(solved?endMs:elapsed());
+  $('bestSize').textContent=cols+'×'+rows;
+  const b=store.get('sp-best-'+cols+'x'+rows);
+  $('best').textContent=b?`${b.m} · ${fmt(b.t)}`:'—';
+}
+
+function win(){
+  solved=true;playing=false;clearInterval(timer);endMs=Date.now()-start;
+  board.classList.add('solved');
+  const k='sp-best-'+cols+'x'+rows,b=store.get(k);
+  const better=!b||moves<b.m||(moves===b.m&&endMs<b.t);
+  if(better)store.set(k,{m:moves,t:endMs});
+  stats();
+  $('winTxt').innerHTML=`${moves} moves in ${fmt(endMs)} on a ${cols}×${rows} grid.`+(better?'<br><span class="best">New best!</span>':'');
+  setTimeout(()=>$('win').classList.add('on'),650);
+}
+
+async function newGame(){
+  $('colsOut').textContent=cols;$('rowsOut').textContent=rows;
+  document.querySelectorAll('#chips button').forEach(c=>c.setAttribute('aria-pressed',c.dataset.c==cols&&c.dataset.r==rows));
+  store.set('sp-grid',{c:cols,r:rows});
+  await prepare();build();shuffle();
+}
+
+$('chips').innerHTML=[[3,3],[4,4],[5,5],[6,6],[3,4],[4,5]].map(([c,r])=>`<button data-c="${c}" data-r="${r}">${c}×${r}</button>`).join('');
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cols=+b.dataset.c;rows=+b.dataset.r;newGame()});
+document.querySelectorAll('[data-d]').forEach(btn=>btn.addEventListener('click',()=>{
+  const [k,d]=btn.dataset.d.split(',');
+  if(k==='cols')cols=Math.min(MAX,Math.max(MIN,cols+ +d));else rows=Math.min(MAX,Math.max(MIN,rows+ +d));
+  newGame();
+}));
+
+$('file').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const u=URL.createObjectURL(f),i=new Image();
+  i.onload=()=>{img=i;newGame();URL.revokeObjectURL(u)};
+  i.onerror=()=>{URL.revokeObjectURL(u);$('winTxt').textContent='That photo couldn\'t be opened. Try a JPEG or PNG.';$('winH').textContent='Hmm';$('win').classList.add('on')};
+  i.src=u;e.target.value='';
+});
+
+$('shuffle').addEventListener('click',shuffle);
+$('again').addEventListener('click',()=>{$('winH').textContent='Solved!';shuffle()});
+$('close').addEventListener('click',()=>$('win').classList.remove('on'));
+$('nums').addEventListener('change',e=>board.classList.toggle('nums',e.target.checked));
+const pk=$('peekBtn'),on=e=>{e.preventDefault();peek.classList.add('on')},off=()=>peek.classList.remove('on');
+pk.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel'].forEach(ev=>pk.addEventListener(ev,off));
+pk.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('keydown',key);
+
+img=sample();img.onload=newGame;
+}
+</script>
+</body>
+</html>

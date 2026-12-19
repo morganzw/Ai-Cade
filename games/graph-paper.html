@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Graph Paper Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, schoolyard, hand-made — two people, one pencil
+   IDEA: a sheet of graph paper clipped to a clipboard
+   PICTURE: the live game board, drawn in ballpoint right on the grid
+   COLOUR and TYPE: masonite brown, blue and red pen, yellow highlighter; Caveat + Patrick Hand
+   LAYOUT: clip, title, game tabs, status, board, rules — one column */
+:root{color-scheme:light dark;--desk:light-dark(#8e5c34,#2f2016);--desk2:light-dark(#6f4423,#1f150e);--paper:light-dark(#fdfcf6,#dcd6c6);--grid:light-dark(#d2e3ef,#b4c7d3);--major:light-dark(#a3c5dd,#8eaabb);--ink:#262626;--blue:#1f4fb5;--red:#c9302a;--hl:rgba(255,221,60,.6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:radial-gradient(130% 90% at 50% 0%,var(--desk),var(--desk2));color:var(--ink);font:18px/1.45 'Patrick Hand','Comic Sans MS',cursive;overflow-x:clip}
+.board{max-width:1000px;margin:0 auto;padding:56px max(3vw,10px) 32px}
+.sheet{--g:24px;position:relative;background-color:var(--paper);background-image:linear-gradient(var(--major) 1px,transparent 1px),linear-gradient(90deg,var(--major) 1px,transparent 1px),linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:calc(var(--g)*5) calc(var(--g)*5),calc(var(--g)*5) calc(var(--g)*5),var(--g) var(--g),var(--g) var(--g);padding:44px clamp(12px,3vw,36px) 28px;border-radius:3px;box-shadow:0 2px 0 rgba(0,0,0,.08),0 22px 44px rgba(0,0,0,.38)}
+.clip{position:absolute;top:-40px;left:50%;transform:translateX(-50%);width:min(260px,62%);height:64px;border-radius:16px 16px 10px 10px;background:linear-gradient(#f6f7f9,#b3b8bf 55%,#8a9097);box-shadow:inset 0 1px 0 #fff,0 5px 10px rgba(0,0,0,.4)}
+.clip::after{content:'';position:absolute;left:50%;top:11px;transform:translateX(-50%);width:46%;height:16px;border-radius:9px;background:var(--desk2);box-shadow:inset 0 2px 3px rgba(0,0,0,.6)}
+h1{font:700 clamp(38px,6vw,52px)/1.05 Caveat,cursive;margin:10px 0 2px;text-wrap:balance}
+.sub{margin:0 0 14px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px 10px;margin:0 0 12px}
+button,select{font:inherit;color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:255px 12px 225px 12px/12px 225px 12px 255px;min-height:44px;padding:4px 14px;cursor:pointer;transition:transform .15s}
+select{font-size:17px}
+button:hover{transform:rotate(1deg)}
+.tabs button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--hl);transform:rotate(-1.5deg)}
+button:focus-visible,select:focus-visible{outline:3px dashed var(--blue);outline-offset:3px}
+button:disabled{opacity:.4;cursor:default;transform:none}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;min-height:60px;margin-bottom:6px}
+#status{font-size:20px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:1px 12px;border-radius:999px;border:2px solid transparent;white-space:nowrap}
+.chip i{width:12px;height:12px;border-radius:50%;background:currentColor}
+.chip b{font-weight:400;color:var(--ink);font-size:22px}
+.chip.p0{color:var(--blue)}.chip.p1{color:var(--red)}
+.chip.on{border-color:currentColor;background:color-mix(in srgb,currentColor 9%,transparent)}
+#msg small{font-size:16px;opacity:.75;margin-left:4px}
+.win{background:var(--hl);padding:0 8px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:flex;gap:6px}.seg button{min-width:48px;font:700 24px/1 Caveat,cursive}
+canvas{display:block;touch-action:manipulation}
+.rules{max-width:70ch;margin-top:8px}
+.rules h2{font:700 32px/1.1 Caveat,cursive;margin:0 0 4px}
+.rules p{margin:0 0 8px}
+[hidden]{display:none!important}
+@media(max-width:600px){.bar{flex-direction:column;align-items:flex-start}}
+@media(prefers-reduced-motion:reduce){button{transition:none;transform:none!important}}
+</style>
+</head>
+<body>
+<main class="board">
+  <div class="sheet" id="sheet">
+    <div class="clip" aria-hidden="true"></div>
+    <h1>Graph Paper Games</h1>
+    <p class="sub">Pencil-and-paper classics for two players sharing one screen. Pick a game:</p>
+    <nav class="tabs" id="tabs" aria-label="Choose a game"></nav>
+    <div class="bar">
+      <div id="status" aria-live="polite"></div>
+      <div class="ctl">
+        <div class="seg" id="sosbox" hidden><button id="sS" aria-pressed="true">S</button><button id="sO" aria-pressed="false">O</button></div>
+        <select id="opt" aria-label="Board size"></select>
+        <button id="undo">Undo</button>
+        <button id="new">New game</button>
+      </div>
+    </div>
+    <div id="wrap"><canvas id="cv" aria-label="Game board"></canvas></div>
+    <section class="rules"><h2 id="gname"></h2><p id="rules"></p></section>
+  </div>
+</main>
+<script>
+{
+const NAME=['Blue','Red'],COL=['#1f4fb5','#c9302a'],PEN='#363636',HL='rgba(255,221,60,.5)';
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),wrap=document.getElementById('wrap'),sheet=document.getElementById('sheet');
+let G=24,ox=0,oy=0,cur='dots',state=null,hist=[],hover=null,sosL='S';
+const arr=(r,c,v)=>Array.from({length:r},()=>Array(c).fill(v));
+const byScore=sc=>sc[0]>sc[1]?{w:0}:sc[1]>sc[0]?{w:1}:{w:-1};
+const hash=(a,b,c=0)=>{const s=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return s-Math.floor(s)};
+const wrapA=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<=-Math.PI)a+=2*Math.PI;return a};
+const X=g=>ox+g*G,Y=g=>oy+g*G,lw=k=>Math.max(1,k*G/24);
+const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+/* ---------- pen helpers (grid units) ---------- */
+function ln(a,b,c,d,col,w=lw(2.4),al=1){
+  const x1=X(a),y1=Y(b),x2=X(c),y2=Y(d),len=Math.hypot(x2-x1,y2-y1)||1;
+  const j=(hash(a,b,c*7+d)-.5)*Math.min(3,len*.035);
+  ctx.beginPath();ctx.moveTo(x1,y1);
+  ctx.quadraticCurveTo((x1+x2)/2-(y2-y1)/len*j,(y1+y2)/2+(x2-x1)/len*j,x2,y2);
+  ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.globalAlpha=al;ctx.stroke();ctx.globalAlpha=1}
+function dot(gx,gy,r,col,al=1){ctx.beginPath();ctx.arc(X(gx),Y(gy),r,0,7);ctx.fillStyle=col;ctx.globalAlpha=al;ctx.fill();ctx.globalAlpha=1}
+function ring(gx,gy,r,col,w,al=1){ctx.beginPath();ctx.arc(X(gx),Y(gy),r,0,7);ctx.strokeStyle=col;ctx.lineWidth=w;ctx.globalAlpha=al;ctx.stroke();ctx.globalAlpha=1}
+function txt(s,gx,gy,sz,col,al=1,align='center'){ctx.font=`700 ${sz*G}px Caveat,'Patrick Hand',cursive`;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=col;ctx.globalAlpha=al;ctx.fillText(s,X(gx),Y(gy));ctx.globalAlpha=1}
+function fitTxt(s,gx,gy,sz,maxW,col,align){ctx.font=`700 ${sz*G}px Caveat,cursive`;const w=ctx.measureText(s).width/G;txt(s,gx,gy,w>maxW?sz*maxW/w:sz,col,1,align)}
+function xMark(cx,cy,r,col,w=lw(3),al=1){ln(cx-r,cy-r,cx+r,cy+r,col,w,al);ln(cx+r,cy-r+.05,cx-r+.04,cy+r,col,w,al)}
+function oMark(cx,cy,r,col,w=lw(3),al=1){const a0=hash(cx,cy)*6.283;ctx.beginPath();
+  for(let i=0;i<=40;i++){const a=a0+i/36*6.283,rr=r*G*(1+.07*Math.sin(a*2+a0)),x=X(cx)+Math.cos(a)*rr*1.05,y=Y(cy)+Math.sin(a)*rr*.95;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}
+  ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.globalAlpha=al;ctx.stroke();ctx.globalAlpha=1}
+const mark=(p,cx,cy,r,w,al)=>p===0?xMark(cx,cy,r*.85,COL[0],w,al):oMark(cx,cy,r,COL[1],w,al);
+function hatch(x,y,w,h,col,al){ctx.save();ctx.beginPath();ctx.rect(X(x),Y(y),w*G,h*G);ctx.clip();ctx.beginPath();
+  for(let d=-h*G;d<w*G;d+=.38*G){ctx.moveTo(X(x)+d,Y(y)+h*G);ctx.lineTo(X(x)+d+h*G,Y(y))}
+  ctx.strokeStyle=col;ctx.globalAlpha=al;ctx.lineWidth=lw(1.3);ctx.stroke();ctx.restore()}
+function hl(x,y,w,h){ctx.fillStyle=HL;ctx.fillRect(X(x),Y(y),w*G,h*G)}
+function cellLines(n,step){for(let k=0;k<=n;k++){const p=1+step*k;ln(p,1,p,1+step*n,PEN,lw(k%n?1.3:2.4),k%n?.55:1);ln(1,p,1+step*n,p,PEN,lw(k%n?1.3:2.4),k%n?.55:1)}}
+function rrect(x,y,w,h,r){x=X(x);y=Y(y);w*=G;h*=G;r*=G;ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+
+/* ---------- games ---------- */
+const GAMES={
+dots:{title:'Dots and Boxes',opts:[['4 × 4 boxes',4],['5 × 5 boxes',5],['7 × 7 boxes',7]],def:1,
+ rules:'Take turns drawing one line between two neighbouring dots. Close the fourth side of a box and it is yours: your initial goes in, and you draw again. When every box is claimed, whoever owns the most boxes wins.',
+ init:n=>({n,turn:0,h:arr(n+1,n,null),v:arr(n,n+1,null),b:arr(n,n,null),score:[0,0],over:null,again:false}),
+ size:s=>[2*s.n+2,2*s.n+2],score:s=>s.score,
+ hint:s=>s.again?'closed a box, so draws again':'',
+ pick(s,gx,gy){const u=(gx-1)/2,w=(gy-1)/2,n=s.n;let best=null;
+  const j=Math.round(w),i=Math.floor(u);if(j>=0&&j<=n&&i>=0&&i<n)best={t:'h',j,i,d:Math.abs(w-j)};
+  const i2=Math.round(u),j2=Math.floor(w);if(i2>=0&&i2<=n&&j2>=0&&j2<n){const d=Math.abs(u-i2);if(!best||d<best.d)best={t:'v',j:j2,i:i2,d}}
+  return best&&best.d<.42&&s[best.t][best.j][best.i]===null?best:null},
+ move(s,m){s[m.t][m.j][m.i]=s.turn;let got=0;
+  const bx=m.t==='h'?[[m.j-1,m.i],[m.j,m.i]]:[[m.j,m.i-1],[m.j,m.i]];
+  for(const[r,c]of bx){if(r<0||c<0||r>=s.n||c>=s.n||s.b[r][c]!==null)continue;
+   if(s.h[r][c]!==null&&s.h[r+1][c]!==null&&s.v[r][c]!==null&&s.v[r][c+1]!==null){s.b[r][c]=s.turn;s.score[s.turn]++;got++}}
+  s.again=!!got;
+  if(s.score[0]+s.score[1]===s.n*s.n)s.over=byScore(s.score);else if(!got)s.turn^=1},
+ draw(s,hv){const n=s.n,P=i=>1+2*i;
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){const o=s.b[r][c];if(o!==null){hatch(P(c),P(r),2,2,COL[o],.16);txt(NAME[o][0],P(c)+1,P(r)+1.05,1.3,COL[o])}}
+  for(let j=0;j<=n;j++)for(let i=0;i<n;i++){const o=s.h[j][i];if(o!==null)ln(P(i),P(j),P(i+1),P(j),COL[o],lw(3))}
+  for(let j=0;j<n;j++)for(let i=0;i<=n;i++){const o=s.v[j][i];if(o!==null)ln(P(i),P(j),P(i),P(j+1),COL[o],lw(3))}
+  if(hv){hv.t==='h'?ln(P(hv.i),P(hv.j),P(hv.i+1),P(hv.j),COL[s.turn],lw(3),.35):ln(P(hv.i),P(hv.j),P(hv.i),P(hv.j+1),COL[s.turn],lw(3),.35)}
+  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++)dot(P(i),P(j),Math.max(2.5,G*.13),PEN)}},
+
+sos:{title:'SOS',opts:[['6 × 6',6],['8 × 8',8],['10 × 10',10]],def:1,
+ rules:'Take turns writing an S or an O in any empty square (use the S and O buttons, or press S or O on the keyboard). Spell S-O-S in a line — across, down or diagonally — and you score a point and go again. When the grid is full, the higher score wins.',
+ init:n=>({n,turn:0,g:arr(n,n,''),o:arr(n,n,null),lines:[],score:[0,0],over:null,again:false}),
+ size:s=>[2*s.n+2,2*s.n+2],score:s=>s.score,
+ hint:s=>(s.again?'made SOS, goes again · ':'')+'writing '+sosL,
+ pick(s,gx,gy){const c=Math.floor((gx-1)/2),r=Math.floor((gy-1)/2);return r>=0&&c>=0&&r<s.n&&c<s.n&&!s.g[r][c]?{r,c}:null},
+ move(s,m){const L=sosL;s.g[m.r][m.c]=L;s.o[m.r][m.c]=s.turn;let f=0;
+  const at=(r,c)=>r>=0&&c>=0&&r<s.n&&c<s.n?s.g[r][c]:'';
+  for(const[dr,dc]of[[0,1],[1,0],[1,1],[1,-1]]){
+   if(L==='O'){if(at(m.r-dr,m.c-dc)==='S'&&at(m.r+dr,m.c+dc)==='S'){s.lines.push([m.r-dr,m.c-dc,m.r+dr,m.c+dc,s.turn]);f++}}
+   else for(const k of[1,-1])if(at(m.r+dr*k,m.c+dc*k)==='O'&&at(m.r+2*dr*k,m.c+2*dc*k)==='S'){s.lines.push([m.r,m.c,m.r+2*dr*k,m.c+2*dc*k,s.turn]);f++}}
+  s.score[s.turn]+=f;s.again=!!f;
+  if(s.g.every(r=>r.every(v=>v)))s.over=byScore(s.score);else if(!f)s.turn^=1},
+ draw(s,hv){const C=i=>2+2*i;cellLines(s.n,2);
+  for(const[r1,c1,r2,c2,p]of s.lines){const dx=(c2-c1)/2,dy=(r2-r1)/2,e=.35;ln(C(c1)-dx*e,C(r1)-dy*e,C(c2)+dx*e,C(r2)+dy*e,COL[p],lw(4),.45)}
+  for(let r=0;r<s.n;r++)for(let c=0;c<s.n;c++)if(s.g[r][c])txt(s.g[r][c],C(c),C(r)+.08,1.55,COL[s.o[r][c]]);
+  if(hv)txt(sosL,C(hv.c),C(hv.r)+.08,1.55,COL[s.turn],.3)}},
+
+gomoku:{title:'Gomoku (Five in a Row)',opts:[['13 × 13',13],['15 × 15',15],['19 × 19',19]],def:1,
+ rules:'Blue writes X, Red writes O. Take turns marking any empty square. The first player to get five marks in an unbroken line — across, down or diagonally — wins.',
+ init:n=>({n,turn:0,g:arr(n,n,null),last:null,over:null}),size:s=>[s.n+2,s.n+2],
+ hint:s=>s.turn?'writes O':'writes X',
+ pick(s,gx,gy){const c=Math.floor(gx-1),r=Math.floor(gy-1);return r>=0&&c>=0&&r<s.n&&c<s.n&&s.g[r][c]===null?{r,c}:null},
+ move(s,m){const p=s.turn,g=s.g,n=s.n;g[m.r][m.c]=p;s.last=[m.r,m.c];
+  const at=(r,c)=>r>=0&&c>=0&&r<n&&c<n&&g[r][c]===p;
+  for(const[dr,dc]of[[0,1],[1,0],[1,1],[1,-1]]){let a=0,b=0;while(at(m.r+dr*(a+1),m.c+dc*(a+1)))a++;while(at(m.r-dr*(b+1),m.c-dc*(b+1)))b++;
+   if(a+b+1>=5){s.over={w:p,why:'five in a row',line:[m.r-dr*b,m.c-dc*b,m.r+dr*a,m.c+dc*a]};return}}
+  if(g.every(r=>r.every(v=>v!==null)))s.over={w:-1};else s.turn^=1},
+ draw(s,hv){const n=s.n;ctx.strokeStyle=PEN;ctx.lineWidth=lw(2.4);ctx.strokeRect(X(1),Y(1),n*G,n*G);
+  if(s.last)hl(1+s.last[1],1+s.last[0],1,1);
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(s.g[r][c]!==null)mark(s.g[r][c],1.5+c,1.5+r,.32,lw(2.6));
+  if(hv)mark(s.turn,1.5+hv.c,1.5+hv.r,.32,lw(2.6),.3);
+  if(s.over&&s.over.line){const[a,b,c,d]=s.over.line;ln(1.5+b,1.5+a,1.5+d,1.5+c,PEN,lw(3.5),.8)}}},
+
+ultimate:{title:'Ultimate Tic-Tac-Toe',opts:null,
+ rules:'Nine tic-tac-toe boards inside one big board. Win a small board to claim it. The square you play in sends your opponent to the matching small board (top-right square → top-right board). If that board is already decided, they may play anywhere. Win three small boards in a row to win the game.',
+ init:()=>({c:Array(81).fill(null),big:Array(9).fill(null),act:-1,turn:0,over:null}),size:()=>[20,20],
+ hint:s=>(s.turn?'writes O':'writes X')+' · '+(s.act<0?'play in any open board':'play in the highlighted board'),
+ cells:b=>Array.from({length:9},(_,k)=>(3*Math.floor(b/3)+Math.floor(k/3))*9+3*(b%3)+k%3),
+ pick(s,gx,gy){const col=Math.floor((gx-1)/2),row=Math.floor((gy-1)/2);if(row<0||col<0||row>8||col>8)return null;
+  const b=Math.floor(row/3)*3+Math.floor(col/3),k=(row%3)*3+col%3;
+  return s.c[row*9+col]!==null||s.big[b]!==null||(s.act!==-1&&s.act!==b)?null:{row,col,b,k}},
+ move(s,m){const p=s.turn;s.c[m.row*9+m.col]=p;const cs=this.cells(m.b).map(i=>s.c[i]);
+  if(LINES.some(l=>l.every(j=>cs[j]===p)))s.big[m.b]=p;else if(cs.every(v=>v!==null))s.big[m.b]=2;
+  if(LINES.some(l=>l.every(j=>s.big[j]===p))){s.over={w:p,why:'three boards in a row'};return}
+  if(s.big.every(v=>v!==null)){const a=s.big.filter(v=>v===0).length,b=s.big.filter(v=>v===1).length;s.over=a===b?{w:-1}:{w:a>b?0:1,why:'won more boards'};return}
+  s.act=s.big[m.k]===null?m.k:-1;s.turn^=1},
+ draw(s,hv){
+  for(let b=0;b<9;b++){const x0=1+6*(b%3),y0=1+6*Math.floor(b/3);
+   if(!s.over&&s.big[b]===null&&(s.act<0||s.act===b))hl(x0+.15,y0+.15,5.7,5.7);
+   for(const k of[2,4]){ln(x0+k,y0+.4,x0+k,y0+5.6,PEN,lw(1.6),.8);ln(x0+.4,y0+k,x0+5.6,y0+k,PEN,lw(1.6),.8)}
+   if(s.big[b]===2)hatch(x0+.3,y0+.3,5.4,5.4,PEN,.18)}
+  for(const k of[7,13]){ln(k,1,k,19,PEN,lw(4));ln(1,k,19,k,PEN,lw(4))}
+  for(let i=0;i<81;i++){const v=s.c[i];if(v===null)continue;const r=Math.floor(i/9),c=i%9,b=Math.floor(r/3)*3+Math.floor(c/3);mark(v,2+2*c,2+2*r,.55,lw(2.6),s.big[b]===null?1:.3)}
+  for(let b=0;b<9;b++)if(s.big[b]===0||s.big[b]===1)mark(s.big[b],4+6*(b%3),4+6*Math.floor(b/3),2.3,lw(6),.9);
+  if(hv)mark(s.turn,2+2*hv.col,2+2*hv.row,.55,lw(2.6),.3)}},
+
+domineering:{title:'Domineering',opts:[['6 × 6',6],['8 × 8',8],['10 × 10',10]],def:1,
+ rules:'Blue places dominoes standing up (covering two squares, one above the other). Red places them lying down (two squares side by side). Dominoes can\'t overlap. The first player who has no room for a domino on their turn loses.',
+ init:n=>({n,turn:0,g:arr(n,n,null),d:[],over:null}),size:s=>[2*s.n+2,2*s.n+2],
+ hint:s=>s.turn?'places dominoes lying down':'places dominoes standing up',
+ fits(s,r,c,p){const n=s.n;return p===0?r>=0&&r+1<n&&c>=0&&c<n&&s.g[r][c]===null&&s.g[r+1][c]===null:c>=0&&c+1<n&&r>=0&&r<n&&s.g[r][c]===null&&s.g[r][c+1]===null},
+ has(s,p){for(let r=0;r<s.n;r++)for(let c=0;c<s.n;c++)if(this.fits(s,r,c,p))return true;return false},
+ pick(s,gx,gy){const u=(gx-1)/2,w=(gy-1)/2,c=Math.floor(u),r=Math.floor(w);if(r<0||c<0||r>=s.n||c>=s.n)return null;
+  const o=s.turn===0?(w-r<.5?[[r-1,c],[r,c]]:[[r,c],[r-1,c]]):(u-c<.5?[[r,c-1],[r,c]]:[[r,c],[r,c-1]]);
+  for(const[a,b]of o)if(this.fits(s,a,b,s.turn))return{r:a,c:b};return null},
+ move(s,m){const p=s.turn;s.g[m.r][m.c]=p;p?s.g[m.r][m.c+1]=p:s.g[m.r+1][m.c]=p;s.d.push([m.r,m.c,p]);s.turn^=1;
+  if(!this.has(s,s.turn))s.over={w:p,why:`${NAME[s.turn]} has no room left`}},
+ dom(r,c,p,al){const x=1+2*c+.22,y=1+2*r+.22,w=p?3.56:1.56,h=p?1.56:3.56;
+  ctx.save();rrect(x,y,w,h,.35);ctx.globalAlpha=al*.14;ctx.fillStyle=COL[p];ctx.fill();ctx.globalAlpha=al;ctx.strokeStyle=COL[p];ctx.lineWidth=lw(2.6);ctx.stroke();ctx.restore();
+  hatch(x+.15,y+.15,w-.3,h-.3,COL[p],.22*al);p?ln(x+1.78,y+.35,x+1.78,y+1.21,COL[p],lw(2),al):ln(x+.35,y+1.78,x+1.21,y+1.78,COL[p],lw(2),al)},
+ draw(s,hv){cellLines(s.n,2);for(const[r,c,p]of s.d)this.dom(r,c,p,1);if(hv)this.dom(hv.r,hv.c,s.turn,.4)}},
+
+soccer:{title:'Paper Soccer',opts:[['Standard 8 × 10',[8,10]],['Small 6 × 8',[6,8]]],def:0,
+ rules:'The ball starts in the middle. On your turn, move it one step to any of the eight neighbouring dots, drawing a line — but never along a line that already exists. If the ball lands on a dot that already has a line touching it (including the edge of the field), it bounces and you move again. Blue shoots at the top goal, Red at the bottom. Score to win — and if a player gets stuck with no move, they lose.',
+ init([W,H]){const s={W,H,ball:[W/2,H/2],e:{},deg:{},trail:[],turn:0,over:null,again:false};
+  const add=(a,b,c,d)=>this.add(s,a,b,c,d);
+  for(let y=0;y<H;y++){add(0,y,0,y+1);add(W,y,W,y+1)}
+  for(let x=0;x<W;x++)if(!(x>=W/2-1&&x<W/2+1)){add(x,0,x+1,0);add(x,H,x+1,H)}
+  return s},
+ ek:(a,b,c,d)=>a<c||(a===c&&b<d)?`${a},${b},${c},${d}`:`${c},${d},${a},${b}`,
+ add(s,a,b,c,d){s.e[this.ek(a,b,c,d)]=1;s.deg[a+','+b]=(s.deg[a+','+b]||0)+1;s.deg[c+','+d]=(s.deg[c+','+d]||0)+1},
+ size:s=>[2*s.W+2,2*s.H+6],
+ hint:s=>(s.again?'bounced, moves again · ':'')+(s.turn?'shoots at the bottom goal':'shoots at the top goal'),
+ ex:(s,x,y)=>(x>=0&&x<=s.W&&y>=0&&y<=s.H)||((y===-1||y===s.H+1)&&Math.abs(x-s.W/2)<=1),
+ moves(s){const[x,y]=s.ball,out=[];
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;
+   if(!this.ex(s,nx,ny)||s.e[this.ek(x,y,nx,ny)])continue;
+   if((ny===-1||ny===s.H+1)&&!((y===0&&ny===-1||y===s.H&&ny===s.H+1)&&Math.abs(x-s.W/2)<=1))continue;
+   out.push([nx,ny])}return out},
+ pick(s,gx,gy){const x=(gx-1)/2,y=(gy-3)/2;let best=null,bd=.45;for(const p of this.moves(s)){const d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;best=p}}return best},
+ move(s,[nx,ny]){const[x,y]=s.ball,bounce=(s.deg[nx+','+ny]||0)>0;this.add(s,x,y,nx,ny);s.trail.push([x,y,nx,ny,s.turn]);s.ball=[nx,ny];
+  if(ny===-1||ny===s.H+1){const w=ny===-1?0:1;s.over={w,why:w===s.turn?'goal!':'own goal!'};return}
+  s.again=bounce;if(!bounce)s.turn^=1;
+  if(!this.moves(s).length)s.over={w:s.turn^1,why:`${NAME[s.turn]} is stuck`}},
+ draw(s,hv){const{W,H}=s,PX=x=>1+2*x,PY=y=>3+2*y,g1=W/2-1,g2=W/2+1;
+  hatch(PX(g1),PY(-1),4,2,COL[0],.14);hatch(PX(g1),PY(H),4,2,COL[1],.14);
+  fitTxt('Blue scores here',PX(g1)-.4,PY(-.5),.85,PX(g1)-1.6,COL[0],'right');
+  fitTxt('Red scores here',PX(g1)-.4,PY(H+.5),.85,PX(g1)-1.6,COL[1],'right');
+  ctx.setLineDash([G*.3,G*.25]);ln(PX(0),PY(H/2),PX(W),PY(H/2),PEN,lw(1.4),.45);ctx.setLineDash([]);
+  for(let y=0;y<=H;y++)for(let x=0;x<=W;x++)dot(PX(x),PY(y),Math.max(1.5,G*.07),PEN,.5);
+  for(let y=0;y<H;y++){ln(PX(0),PY(y),PX(0),PY(y+1),PEN,lw(3.2));ln(PX(W),PY(y),PX(W),PY(y+1),PEN,lw(3.2))}
+  for(let x=0;x<W;x++)if(!(x>=g1&&x<g2)){ln(PX(x),PY(0),PX(x+1),PY(0),PEN,lw(3.2));ln(PX(x),PY(H),PX(x+1),PY(H),PEN,lw(3.2))}
+  for(const[yy,yo]of[[0,-1],[H,H+1]]){ln(PX(g1),PY(yy),PX(g1),PY(yo),PEN,lw(2.4));ln(PX(g1),PY(yo),PX(g2),PY(yo),PEN,lw(2.4));ln(PX(g2),PY(yo),PX(g2),PY(yy),PEN,lw(2.4))}
+  for(const[a,b,c,d,p]of s.trail)ln(PX(a),PY(b),PX(c),PY(d),COL[p],lw(2.6));
+  if(!s.over)for(const[x,y]of this.moves(s)){const on=hv&&hv[0]===x&&hv[1]===y;ring(PX(x),PY(y),G*(on?.34:.24),COL[s.turn],lw(2),on?1:.7);
+   if(on)ln(PX(s.ball[0]),PY(s.ball[1]),PX(x),PY(y),COL[s.turn],lw(2.6),.35)}
+  const[bx,by]=s.ball;dot(PX(bx),PY(by),G*.36,PEN);dot(PX(bx)-.1,PY(by)-.1,G*.12,'#fff',.8)}},
+
+racetrack:{title:'Racetrack',opts:null,
+ rules:'Each car moves from point to point on the grid. Your next move repeats your last move, and you may nudge it one square in any direction — so speed builds up and corners need planning. Pick one of the circled points. Your line must stay on the track (off the hatched area), and you can\'t land on the other car. Go too fast into a corner with nowhere legal to go and you spin out: speed resets and you lose a turn. First full lap across the checkered line wins.',
+ init(){const port=wrap.clientWidth<640,T=port?{W:22,H:34,w:6}:{W:40,H:26,w:7};
+  const cx=T.W/2,cy=T.H/2,ao=cx-1,bo=cy-1,tr={W:T.W,H:T.H,cx,cy,ao,bo,ai:ao-T.w,bi:bo-T.w,port,sign:port?1:-1,line:port?Math.PI:Math.PI/2};
+  const st=port?[[cx-ao+2,cy+1],[cx-tr.ai-2,cy+1]]:[[cx-1,cy+tr.bi+2],[cx-1,cy+bo-2]];
+  return{tr,turn:0,over:null,msg:'',cars:st.map(([x,y])=>({x,y,vx:0,vy:0,trail:[[x,y]],prog:tr.sign*wrapA(Math.atan2(y-cy,x-cx)-tr.line)}))}},
+ size:s=>[s.tr.W+2,s.tr.H+2],
+ hint:s=>{const c=s.cars[s.turn];return `speed ${Math.max(Math.abs(c.vx),Math.abs(c.vy))} · lap ${Math.max(0,Math.round(c.prog/(2*Math.PI)*100))}%`},
+ on(t,x,y){const dx=Math.abs(x-t.cx),dy=Math.abs(y-t.cy);return(dx/t.ao)**4+(dy/t.bo)**4<=1&&(dx/t.ai)**4+(dy/t.bi)**4>=1},
+ seg(t,x1,y1,x2,y2){for(let i=0;i<=24;i++){const k=i/24;if(!this.on(t,x1+(x2-x1)*k,y1+(y2-y1)*k))return false}return true},
+ cands(s){const c=s.cars[s.turn],o=s.cars[s.turn^1],out=[];
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const x=c.x+c.vx+dx,y=c.y+c.vy+dy;if(x===o.x&&y===o.y)continue;if(this.seg(s.tr,c.x,c.y,x,y))out.push([x,y])}return out},
+ pick(s,gx,gy){const x=gx-1,y=gy-1;let best=null,bd=.6;for(const p of this.cands(s)){const d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;best=p}}return best},
+ move(s,p){const c=s.cars[s.turn],t=s.tr;
+  c.prog+=t.sign*wrapA(Math.atan2(p[1]-t.cy,p[0]-t.cx)-Math.atan2(c.y-t.cy,c.x-t.cx));
+  c.vx=p[0]-c.x;c.vy=p[1]-c.y;c.x=p[0];c.y=p[1];c.trail.push(p);s.msg='';
+  if(c.prog>=2*Math.PI){s.over={w:s.turn,why:'finished the lap first'};return}
+  s.turn^=1;for(let g=0;g<2&&!this.cands(s).length;g++){const k=s.cars[s.turn];k.vx=k.vy=0;s.msg+=`${NAME[s.turn]} spun out: speed reset, turn lost. `;s.turn^=1}},
+ draw(s,hv){const t=s.tr,P=v=>1+v;
+  ctx.beginPath();for(let y=0;y<t.H;y++)for(let x=0;x<t.W;x++)if(!this.on(t,x+.5,y+.5)){ctx.moveTo(X(P(x+.2)),Y(P(y+.8)));ctx.lineTo(X(P(x+.8)),Y(P(y+.2)))}
+  ctx.strokeStyle=PEN;ctx.globalAlpha=.3;ctx.lineWidth=lw(1.3);ctx.stroke();ctx.globalAlpha=1;
+  for(const[a,b]of[[t.ao,t.bo],[t.ai,t.bi]]){ctx.beginPath();for(let i=0;i<=180;i++){const q=i/180*2*Math.PI,co=Math.cos(q),si=Math.sin(q);
+   const x=X(P(t.cx+a*Math.sign(co)*Math.sqrt(Math.abs(co)))),y=Y(P(t.cy+b*Math.sign(si)*Math.sqrt(Math.abs(si))));i?ctx.lineTo(x,y):ctx.moveTo(x,y)}
+   ctx.strokeStyle=PEN;ctx.lineWidth=lw(2.8);ctx.stroke()}
+  ctx.fillStyle=PEN;ctx.globalAlpha=.75;
+  if(t.port){const x0=t.cx-t.ao,x1=t.cx-t.ai;for(let k=0;k<(x1-x0)*2;k++)for(let r=0;r<2;r++)if((k+r)%2)ctx.fillRect(X(P(x0+k/2)),Y(P(t.cy-.5+r/2)),G/2,G/2)}
+  else{const y0=t.cy+t.bi,y1=t.cy+t.bo;for(let k=0;k<(y1-y0)*2;k++)for(let r=0;r<2;r++)if((k+r)%2)ctx.fillRect(X(P(t.cx-.5+r/2)),Y(P(y0+k/2)),G/2,G/2)}
+  ctx.globalAlpha=1;
+  const ar=t.port?[t.cx-(t.ai+t.ao)/2,t.cy-2.5,0,-3]:[t.cx+2.5,t.cy+(t.bi+t.bo)/2,3,0];
+  const[ax,ay,dx,dy]=ar,ex=ax+dx,ey=ay+dy;ln(P(ax),P(ay),P(ex),P(ey),PEN,lw(2),.5);
+  ln(P(ex),P(ey),P(ex-dx*.3-dy*.2),P(ey-dy*.3+dx*.2),PEN,lw(2),.5);ln(P(ex),P(ey),P(ex-dx*.3+dy*.2),P(ey-dy*.3-dx*.2),PEN,lw(2),.5);
+  s.cars.forEach((c,i)=>{ctx.beginPath();c.trail.forEach(([x,y],k)=>k?ctx.lineTo(X(P(x)),Y(P(y))):ctx.moveTo(X(P(x)),Y(P(y))));
+   ctx.strokeStyle=COL[i];ctx.lineWidth=lw(2.2);ctx.globalAlpha=.75;ctx.stroke();ctx.globalAlpha=1;
+   for(const[x,y]of c.trail)dot(P(x),P(y),Math.max(1.8,G*.11),COL[i])});
+  if(!s.over)for(const[x,y]of this.cands(s)){const on=hv&&hv[0]===x&&hv[1]===y;ring(P(x),P(y),G*(on?.36:.26),COL[s.turn],lw(2),on?1:.75);
+   if(on){const c=s.cars[s.turn];ln(P(c.x),P(c.y),P(x),P(y),COL[s.turn],lw(2.4),.4)}}
+  s.cars.forEach((c,i)=>{dot(P(c.x),P(c.y),G*.42,COL[i]);ring(P(c.x),P(c.y),G*.42,PEN,lw(1.6));if(!s.over&&i===s.turn)ring(P(c.x),P(c.y),G*.62,COL[i],lw(1.6),.6)})}},
+
+nim:{title:'Nim',opts:[['3 · 5 · 7',[3,5,7]],['1 · 3 · 5 · 7',[1,3,5,7]],['4 · 5 · 6 · 7',[4,5,6,7]]],def:0,
+ rules:'Take turns crossing out sticks. On your turn, cross out as many as you like — but only from one row. Tap a stick to take it and every remaining stick to its right. Whoever is forced to take the very last stick loses.',
+ init:rows=>({r:rows.map(n=>Array(n).fill(null)),turn:0,over:null}),
+ mx:s=>Math.max(...s.r.map(a=>a.length)),
+ size(s){return[2*this.mx(s)+2,5*s.r.length+1]},
+ hint:()=>'taps a stick to take it and the ones to its right',
+ sx(s,ri,i){return 2+(this.mx(s)-s.r[ri].length)+2*i},
+ pick(s,gx,gy){const ri=Math.floor((gy-1)/5);if(ri<0||ri>=s.r.length)return null;const yy=gy-(1+5*ri);if(yy<-.3||yy>4.3)return null;
+  const i=Math.round((gx-this.sx(s,ri,0))/2),row=s.r[ri];return i>=0&&i<row.length&&row[i]===null?{ri,i}:null},
+ move(s,m){const row=s.r[m.ri];for(let k=m.i;k<row.length;k++)if(row[k]===null)row[k]=s.turn;
+  if(s.r.every(a=>a.every(v=>v!==null)))s.over={w:s.turn^1,why:`${NAME[s.turn]} took the last stick`};else s.turn^=1},
+ draw(s,hv){s.r.forEach((row,ri)=>{const y0=1.5+5*ri;row.forEach((v,i)=>{const x=this.sx(s,ri,i),sel=hv&&hv.ri===ri&&i>=hv.i&&v===null;
+   if(sel)hl(x-.5,y0-.3,1,3.6);ln(x,y0,x+.04,y0+3,PEN,lw(3.4),v===null?1:.3);
+   if(v!==null)ln(x-.75,y0+2.4,x+.75,y0+.6,COL[v],lw(2.8));else if(sel)ln(x-.75,y0+2.4,x+.75,y0+.6,COL[s.turn],lw(2.8),.35)})})}}
+};
+
+/* ---------- app ---------- */
+const tabs=document.getElementById('tabs'),optSel=document.getElementById('opt'),undoB=document.getElementById('undo'),statusEl=document.getElementById('status');
+tabs.innerHTML=Object.entries(GAMES).map(([k,g])=>`<button data-k="${k}" aria-pressed="false">${g.title.replace(/ \(.*\)/,'')}</button>`).join('');
+tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(b){location.hash=b.dataset.k;if(cur===b.dataset.k)load(cur)}});
+const store=(k,v)=>{try{v===undefined?v=localStorage.getItem('gpg-'+k):localStorage.setItem('gpg-'+k,v)}catch(e){}return v};
+
+function load(k){cur=GAMES[k]?k:'dots';const g=GAMES[cur];
+  for(const b of tabs.children)b.setAttribute('aria-pressed',b.dataset.k===cur);
+  document.getElementById('gname').textContent=g.title;document.getElementById('rules').textContent=g.rules;
+  document.getElementById('sosbox').hidden=cur!=='sos';
+  optSel.hidden=!g.opts;
+  if(g.opts){optSel.innerHTML=g.opts.map((o,i)=>`<option value="${i}">${o[0]}</option>`).join('');const sv=+store('opt-'+cur);optSel.value=g.opts[sv]?sv:g.def}
+  newGame()}
+function newGame(){const g=GAMES[cur];state=g.init(g.opts?g.opts[+optSel.value][1]:null);hist=[];hover=null;render()}
+
+function status(){const g=GAMES[cur],s=state,sc=g.score?g.score(s):null;
+  const chips=[0,1].map(p=>`<span class="chip p${p}${!s.over&&s.turn===p?' on':''}"><i></i>${NAME[p]}${sc?` <b>${sc[p]}</b>`:''}</span>`).join('');
+  let m;if(s.over)m=`<span class="win">${s.over.w<0?"It's a draw!":NAME[s.over.w]+' wins!'}</span>${s.over.why?`<small>${s.over.why}</small>`:''}`;
+  else m=`${NAME[s.turn]}'s turn${g.hint?`<small>${g.hint(s)}</small>`:''}${s.msg?`<small>${s.msg}</small>`:''}`;
+  statusEl.innerHTML=chips+`<span id="msg">${m}</span>`;undoB.disabled=!hist.length}
+
+function render(){const g=GAMES[cur];status();
+  const[cols,rows]=g.size(state),aw=wrap.clientWidth,ah=Math.max(300,Math.min(innerHeight*.78,780));
+  G=Math.max(10,Math.min(30,Math.floor(Math.min(aw/cols,ah/rows))));sheet.style.setProperty('--g',G+'px');
+  const h=rows*G+G,dpr=window.devicePixelRatio||1;cv.style.width=aw+'px';cv.style.height=h+'px';cv.width=Math.round(aw*dpr);cv.height=Math.round(h*dpr);
+  const fx=(G-cv.offsetLeft%G)%G;ox=fx+Math.max(0,Math.floor((aw-fx-cols*G)/2/G))*G;oy=(G-cv.offsetTop%G)%G;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,aw,h);g.draw(state,hover);cv.style.cursor=hover?'pointer':'default'}
+
+function at(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left-ox)/G,(e.clientY-r.top-oy)/G]}
+cv.addEventListener('pointermove',e=>{if(state.over)return;const h=GAMES[cur].pick(state,...at(e));if(JSON.stringify(h)!==JSON.stringify(hover)){hover=h;render()}});
+cv.addEventListener('pointerleave',()=>{hover=null;render()});
+cv.addEventListener('click',e=>{if(state.over)return;const g=GAMES[cur],m=g.pick(state,...at(e));if(!m)return;
+  hist.push(JSON.stringify(state));g.move(state,m);hover=null;render()});
+undoB.addEventListener('click',()=>{if(hist.length){state=JSON.parse(hist.pop());hover=null;render()}});
+document.getElementById('new').addEventListener('click',newGame);
+optSel.addEventListener('change',()=>{store('opt-'+cur,optSel.value);newGame()});
+function setL(L){sosL=L;document.getElementById('sS').setAttribute('aria-pressed',L==='S');document.getElementById('sO').setAttribute('aria-pressed',L==='O');render()}
+document.getElementById('sS').addEventListener('click',()=>setL('S'));document.getElementById('sO').addEventListener('click',()=>setL('O'));
+addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;const k=e.key.toLowerCase();
+  if(cur==='sos'&&(k==='s'||k==='o'))setL(k.toUpperCase());
+  if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();undoB.click()}});
+addEventListener('hashchange',()=>load(location.hash.slice(1)));
+let rw=0;const ro=new ResizeObserver(()=>{if(wrap.clientWidth!==rw){rw=wrap.clientWidth;render()}});
+load(location.hash.slice(1));ro.observe(wrap);addEventListener('resize',()=>render());
+if(document.fonts)document.fonts.ready.then(()=>render());
+}
+</script>
+</body>
+</html>

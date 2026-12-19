@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knight Checkers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a game-parlour evening, warm and playful but tidy.
+IDEA: a walnut checkers box with an inlaid board; pieces are lacquered discs stamped with a knight.
+PICTURE: the board itself, large, set in its wooden housing; side panel is the scoreboard.
+COLOUR and TYPE: walnut brown dominant, maple/green board, red and ink-black pieces, gold accent for highlights. Alfa Slab One + Nunito.
+LAYOUT: modest title above, board left with panel right; stacks under 820px.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#efe4d2,#17120e);--ink:light-dark(#2a1c12,#f2e7d8);--muted:light-dark(#6e5643,#b9a690);
+--wood:light-dark(#6b3f22,#4a2b17);--wood2:light-dark(#8a5530,#5f3820);
+--light:#e9d3a8;--dark:#3f6b4f;--gold:#ffc83d;--red:#c8302c;--red2:#ee5a4f;--blk:#22201f;--blk2:#4c4845;
+--panel:light-dark(#fff8ec,#241b14);--line:light-dark(#dccab0,#3a2d22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font:400 clamp(32px,5vw,48px)/1.05 "Alfa Slab One",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--muted);margin:0 0 22px;max-width:62ch}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:28px;align-items:start}
+.box{background:linear-gradient(160deg,var(--wood2),var(--wood));border-radius:18px;padding:clamp(10px,2vw,22px);box-shadow:0 18px 40px -18px #0009,inset 0 1px 0 #ffffff30;max-width:720px;width:100%;justify-self:center}
+.files{display:grid;grid-template-columns:repeat(8,1fr);color:#f3dcc0aa;font:600 12px Nunito;text-align:center;padding:2px 0}
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));aspect-ratio:1;border-radius:6px;overflow:hidden;box-shadow:0 0 0 3px #00000040}
+.sq{position:relative;border:0;padding:0;margin:0;min-height:0;width:100%;height:100%;cursor:pointer;background:var(--light);display:grid;place-items:center;font:inherit}
+.sq.d{background:var(--dark)}
+.sq:focus-visible{outline:3px solid var(--gold);outline-offset:-3px;z-index:2}
+.sq.last::after{content:"";position:absolute;inset:0;background:#ffc83d38}
+.sq.sel{box-shadow:inset 0 0 0 4px var(--gold)}
+.sq .dot{width:26%;aspect-ratio:1;border-radius:50%;background:#ffc83dcc;box-shadow:0 0 0 3px #0003;z-index:1}
+.sq.cap .ring{position:absolute;inset:6%;border-radius:50%;border:4px solid var(--gold);z-index:3;pointer-events:none}
+.pc{width:80%;height:80%;border-radius:50%;position:relative;z-index:2;display:grid;place-items:center;
+ box-shadow:0 5px 0 -1px #0007,0 8px 12px -4px #0008,inset 0 2px 0 #ffffff55,inset 0 -3px 0 #0004}
+.pc.r{background:radial-gradient(circle at 35% 30%,var(--red2),var(--red) 62%)}
+.pc.b{background:radial-gradient(circle at 35% 30%,var(--blk2),var(--blk) 62%)}
+.pc svg{width:58%;height:58%}
+.pc.k::before{content:"";position:absolute;inset:7%;border-radius:50%;border:3px solid var(--gold)}
+.pc.movable{cursor:grab}
+.pc.arrive{animation:pop .28s ease-out}
+@keyframes pop{0%{transform:scale(.7)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.pc.arrive{animation:none}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:16px}
+.turn{display:flex;align-items:center;gap:12px;font-weight:800;font-size:19px}
+.chip{width:28px;height:28px;border-radius:50%;flex:none;box-shadow:inset 0 2px 0 #fff5,0 3px 0 #0005}
+.chip.r{background:var(--red)}.chip.b{background:var(--blk)}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.score div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.score b{display:block;font:400 28px/1 "Alfa Slab One",serif}
+.score span{font-size:13px;color:var(--muted)}
+label{font-weight:600;font-size:14px;display:block;margin-bottom:4px}
+select,button.btn{font:600 16px Nunito,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;width:100%}
+button.btn{cursor:pointer}
+button.btn.primary{background:var(--wood);color:#fbeedd;border-color:transparent}
+button.btn:disabled{opacity:.45;cursor:default}
+select:focus-visible,button.btn:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tog{display:flex;align-items:center;gap:10px;font-size:15px;min-height:32px}
+.tog input{width:20px;height:20px;accent-color:var(--wood)}
+.log{max-height:170px;overflow:auto;font-size:14px;border-top:1px solid var(--line);padding-top:10px;margin:0;padding-left:0;list-style:none;columns:2;column-gap:14px}
+.log li{break-inside:avoid;white-space:nowrap}
+.log .x{color:var(--red);font-weight:800}
+.rules{margin-top:28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:18px}
+.rules h2{font:400 20px/1.2 "Alfa Slab One",serif;margin:0 0 4px}
+.rules p{margin:0;color:var(--muted)}
+.banner{position:absolute;inset:0;display:none;place-items:center;background:#0008;z-index:5;border-radius:6px}
+.banner.on{display:grid}
+.banner div{background:var(--panel);color:var(--ink);padding:22px 28px;border-radius:14px;text-align:center;max-width:80%}
+.banner b{display:block;font:400 clamp(24px,4vw,34px)/1.1 "Alfa Slab One",serif;margin-bottom:10px}
+.bwrap{position:relative}
+.think{font-size:14px;color:var(--muted);min-height:20px}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}.log{columns:3}}
+@media(max-width:480px){.pc.k::before{border-width:2px}.log{columns:2}.files{font-size:10px}}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Knight Checkers</h1>
+  <p class="sub">Checkers set-up, chess-knight moves. Hop in an L, land on an enemy piece to capture it, and take them all to win.</p>
+  <div class="wrap">
+    <div class="box">
+      <div class="bwrap">
+        <div class="board" id="board" role="grid" aria-label="Game board"></div>
+        <div class="banner" id="banner"><div><b id="bannerText"></b><button class="btn primary" id="again">Play again</button></div></div>
+      </div>
+    </div>
+    <aside class="panel">
+      <div class="turn" id="turn"><span class="chip r"></span><span>Red to move</span></div>
+      <div class="think" id="think"></div>
+      <div class="score">
+        <div><b id="sr">12</b><span>Red pieces left</span></div>
+        <div><b id="sb">12</b><span>Black pieces left</span></div>
+      </div>
+      <div class="row">
+        <div><label for="mode">Opponent</label>
+          <select id="mode"><option value="cpu">Computer</option><option value="2p">Friend (same device)</option></select></div>
+        <div><label for="level">Computer level</label>
+          <select id="level"><option value="1">Easy</option><option value="2" selected>Medium</option><option value="4">Hard</option></select></div>
+      </div>
+      <label class="tog"><input type="checkbox" id="crown" checked> Crowning: reach the far row to also move one step any way</label>
+      <label class="tog"><input type="checkbox" id="force"> Must capture when you can (like checkers)</label>
+      <div class="row">
+        <button class="btn" id="undo">Undo</button>
+        <button class="btn primary" id="new">New game</button>
+      </div>
+      <ol class="log" id="log" aria-label="Move history"></ol>
+    </aside>
+  </div>
+  <section class="rules">
+    <div><h2>Moving</h2><p>Every piece moves like a chess knight: two squares one way, then one square sideways. Knights leap, so pieces in between don't block you.</p></div>
+    <div><h2>Capturing</h2><p>Land on an opponent's piece and it's gone. You can never land on your own piece. Gold dots show moves; gold rings show captures.</p></div>
+    <div><h2>Crowning</h2><p>Reach the far row and your piece gets a gold crown ring. Crowned pieces can also step one square in any direction.</p></div>
+    <div><h2>Winning</h2><p>Capture every enemy piece, or leave them with no legal move. Forty moves in a row with no capture is a draw.</p></div>
+  </section>
+</main>
+<script>
+{
+const N=8, KN=[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+const KG=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+const KNIGHT='<svg viewBox="0 0 40 40" aria-hidden="true"><path fill="FILL" d="M12 34h18v-3c0-6-2-9-4-12l2-4c1-2 0-4-2-4l-1-3-3 3c-5 1-9 5-10 10l-1 3c0 2 2 3 3 2l3-2c1 0 2 0 3-1-2 3-6 5-8 9v2z"/><circle cx="20" cy="13" r="1.4" fill="EYE"/></svg>';
+const $=id=>document.getElementById(id);
+const boardEl=$('board');
+let S, history=[], sel=null, lastMove=null, busy=false, over=false;
+
+function fresh(){
+  const b=[];
+  for(let r=0;r<N;r++){b.push([]);for(let c=0;c<N;c++){
+    let p=null;
+    if((r+c)%2===1){ if(r<3)p={s:'b',k:false}; else if(r>4)p={s:'r',k:false}; }
+    b[r].push(p);
+  }}
+  return {b,turn:'r',quiet:0,moveNo:1};
+}
+const clone=s=>({b:s.b.map(row=>row.map(p=>p?{...p}:null)),turn:s.turn,quiet:s.quiet,moveNo:s.moveNo});
+const inB=(r,c)=>r>=0&&r<N&&c>=0&&c<N;
+const crownOn=()=>$('crown').checked, forceOn=()=>$('force').checked;
+
+function pieceMoves(s,r,c){
+  const p=s.b[r][c]; if(!p)return [];
+  const out=[], seen=new Set();
+  const dirs=p.k&&crownOn()?KN.concat(KG):KN;
+  for(const [dr,dc] of dirs){
+    const nr=r+dr,nc=c+dc; if(!inB(nr,nc))continue;
+    const t=s.b[nr][nc]; if(t&&t.s===p.s)continue;
+    const key=nr*8+nc; if(seen.has(key))continue; seen.add(key);
+    out.push({fr:r,fc:c,tr:nr,tc:nc,cap:!!t});
+  }
+  return out;
+}
+function allMoves(s,side){
+  let m=[];
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){const p=s.b[r][c];if(p&&p.s===side)m=m.concat(pieceMoves(s,r,c));}
+  if(forceOn()&&m.some(x=>x.cap))m=m.filter(x=>x.cap);
+  return m;
+}
+function apply(s,m){
+  const n=clone(s), p=n.b[m.fr][m.fc];
+  n.b[m.tr][m.tc]=p; n.b[m.fr][m.fc]=null;
+  let crowned=false;
+  if(crownOn()&&!p.k&&((p.s==='r'&&m.tr===0)||(p.s==='b'&&m.tr===7))){p.k=true;crowned=true;}
+  n.quiet=m.cap?0:s.quiet+1;
+  if(s.turn==='b')n.moveNo++;
+  n.turn=s.turn==='r'?'b':'r';
+  n.crowned=crowned;
+  return n;
+}
+function count(s,side){let n=0;for(const row of s.b)for(const p of row)if(p&&p.s===side)n++;return n;}
+function status(s){
+  if(count(s,'r')===0)return {win:'b',why:'Black captured every red piece.'};
+  if(count(s,'b')===0)return {win:'r',why:'Red captured every black piece.'};
+  if(allMoves(s,s.turn).length===0){const w=s.turn==='r'?'b':'r';return {win:w,why:(s.turn==='r'?'Red':'Black')+' has no legal move.'};}
+  if(s.quiet>=80)return {draw:true,why:'Forty moves each with no capture.'};
+  return null;
+}
+
+/* ---------- computer ---------- */
+function evaluate(s){ // positive = good for black (the computer)
+  let v=0;
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){const p=s.b[r][c];if(!p)continue;
+    const centre=3.5-Math.max(Math.abs(r-3.5),Math.abs(c-3.5));
+    let val=10+(p.k?5:0)+centre*0.4;
+    if(!p.k)val+=(p.s==='b'?r:7-r)*0.25;
+    v+=p.s==='b'?val:-val;}
+  return v;
+}
+function search(s,depth,a,b){
+  const st=status(s);
+  if(st){if(st.draw)return 0;return st.win==='b'?1000+depth:-1000-depth;}
+  if(depth===0)return evaluate(s);
+  const ms=allMoves(s,s.turn).sort((x,y)=>y.cap-x.cap);
+  if(s.turn==='b'){let best=-Infinity;for(const m of ms){best=Math.max(best,search(apply(s,m),depth-1,a,b));a=Math.max(a,best);if(a>=b)break;}return best;}
+  let best=Infinity;for(const m of ms){best=Math.min(best,search(apply(s,m),depth-1,a,b));b=Math.min(b,best);if(a>=b)break;}return best;
+}
+function cpuPick(s){
+  const depth=+$('level').value, ms=allMoves(s,'b');
+  let scored=ms.map(m=>({m,v:search(apply(s,m),depth-1,-Infinity,Infinity)+Math.random()*(depth===1?6:0.6)}));
+  scored.sort((x,y)=>y.v-x.v);
+  return scored[0].m;
+}
+
+/* ---------- ui ---------- */
+const sqName=(r,c)=>'abcdefgh'[c]+(8-r);
+function render(arrive){
+  const legal=sel?allMoves(S,S.turn).filter(m=>m.fr===sel[0]&&m.fc===sel[1]):[];
+  const mine=new Set(over||isCpuTurn()?[]:allMoves(S,S.turn).map(m=>m.fr*8+m.fc));
+  let h='';
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const p=S.b[r][c], dark=(r+c)%2===1;
+    const tgt=legal.find(m=>m.tr===r&&m.tc===c);
+    const cls=['sq',dark?'d':'',sel&&sel[0]===r&&sel[1]===c?'sel':'',lastMove&&((lastMove.fr===r&&lastMove.fc===c)||(lastMove.tr===r&&lastMove.tc===c))?'last':'',tgt&&tgt.cap?'cap':''].join(' ');
+    let inner='';
+    if(p){
+      const svg=KNIGHT.replace('FILL',p.s==='r'?'#ffe1d6':'#d9d2c8').replace('EYE',p.s==='r'?'#c8302c':'#22201f');
+      const a=arrive&&arrive[0]===r&&arrive[1]===c?' arrive':'';
+      inner=`<div class="pc ${p.s}${p.k?' k':''}${mine.has(r*8+c)?' movable':''}${a}">${svg}</div>`;
+    }
+    if(tgt&&!tgt.cap)inner+='<span class="dot"></span>';
+    if(tgt&&tgt.cap)inner+='<span class="ring"></span>';
+    const label=sqName(r,c)+(p?(p.s==='r'?' red':' black')+(p.k?' crowned':'')+' piece':' empty')+(tgt?(tgt.cap?', capture here':', move here'):'');
+    h+=`<button class="${cls}" data-r="${r}" data-c="${c}" aria-label="${label}"></button>`.replace('></button>',`>${inner}</button>`);
+  }
+  boardEl.innerHTML=h;
+  const side=S.turn==='r'?'Red':'Black';
+  $('turn').innerHTML=`<span class="chip ${S.turn}"></span><span>${over?'Game over':side+' to move'+(isCpuTurn()?' (computer)':'')}</span>`;
+  $('sr').textContent=count(S,'r'); $('sb').textContent=count(S,'b');
+  $('undo').disabled=history.length===0||busy;
+  $('level').disabled=$('mode').value!=='cpu';
+}
+const isCpuTurn=()=>$('mode').value==='cpu'&&S.turn==='b';
+
+function logMove(m,side,crowned,no){
+  const li=document.createElement('li');
+  li.innerHTML=`${side==='r'?no+'.':'…'} ${sqName(m.fr,m.fc)}${m.cap?'<span class="x">×</span>':'–'}${sqName(m.tr,m.tc)}${crowned?' ♔':''}`;
+  $('log').appendChild(li); $('log').scrollTop=1e6;
+}
+function doMove(m){
+  history.push({S:clone(S),last:lastMove,logLen:$('log').children.length});
+  const side=S.turn,no=S.moveNo;
+  S=apply(S,m); lastMove=m; sel=null;
+  logMove(m,side,S.crowned,no);
+  const st=status(S);
+  if(st){over=true;render([m.tr,m.tc]);showEnd(st);return;}
+  render([m.tr,m.tc]);
+  if(isCpuTurn())cpuTurn();
+}
+function cpuTurn(){
+  busy=true; $('think').textContent='Computer is thinking…'; render();
+  setTimeout(()=>{
+    const m=cpuPick(S); busy=false; $('think').textContent=''; doMove(m);
+  },380);
+}
+function showEnd(st){
+  $('bannerText').textContent=st.draw?'It’s a draw':(st.win==='r'?'Red wins!':'Black wins!');
+  const why=document.createElement('p');why.textContent=st.why;why.style.margin='0 0 14px';why.id='why';
+  const old=$('why');if(old)old.remove();
+  $('bannerText').after(why);
+  $('banner').classList.add('on');
+}
+boardEl.addEventListener('click',e=>{
+  const sq=e.target.closest('.sq'); if(!sq||busy||over||isCpuTurn())return;
+  const r=+sq.dataset.r,c=+sq.dataset.c,p=S.b[r][c];
+  if(sel){
+    const m=allMoves(S,S.turn).find(m=>m.fr===sel[0]&&m.fc===sel[1]&&m.tr===r&&m.tc===c);
+    if(m){doMove(m);return;}
+  }
+  if(p&&p.s===S.turn&&allMoves(S,S.turn).some(m=>m.fr===r&&m.fc===c)){sel=sel&&sel[0]===r&&sel[1]===c?null:[r,c];}
+  else sel=null;
+  render();
+  const again=boardEl.querySelector(`[data-r="${r}"][data-c="${c}"]`); if(again)again.focus();
+});
+function newGame(){
+  S=fresh(); history=[]; sel=null; lastMove=null; over=false; busy=false;
+  $('log').innerHTML=''; $('think').textContent=''; $('banner').classList.remove('on'); render();
+}
+$('new').addEventListener('click',newGame);
+$('again').addEventListener('click',newGame);
+$('undo').addEventListener('click',()=>{
+  if(!history.length||busy)return;
+  let h=history.pop();
+  if($('mode').value==='cpu'&&h.S.turn==='b'&&history.length)h=history.pop(); // undo the computer's reply and your move
+  S=h.S; lastMove=h.last; sel=null; over=false; $('banner').classList.remove('on');
+  const log=$('log'); while(log.children.length>h.logLen)log.lastChild.remove();
+  render();
+  if(isCpuTurn())cpuTurn();
+});
+$('mode').addEventListener('change',()=>{render(); if(isCpuTurn()&&!over)cpuTurn();});
+for(const id of ['crown','force'])$(id).addEventListener('change',()=>{sel=null;render();});
+newGame();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,570 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Zephyr Sky Sailor Mobile</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;700;800&family=IM+Fell+English+SC&display=swap" rel="stylesheet">
+<style>
+/* Layout: full-screen portrait game; tall sky over the sea, HUD and thumb controls inside the iPhone safe areas */
+:root{
+  --ink:#0d1620; --night:#162a37; --sail:#f3e5c6; --brass:#e3ad4c; --coral:#e2725b; --mist:#a8bec6; --page:rgba(13,22,32,.93);
+  --display:"IM Fell English SC","Iowan Old Style",Georgia,serif;
+  --body:"Alegreya Sans","Gill Sans","Trebuchet MS",sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--ink);color:var(--sail);font-family:var(--body);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none;overscroll-behavior:none}
+#wrap{position:fixed;inset:0;background:var(--ink)}
+#stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--night)}
+canvas{display:block;flex:none;touch-action:none;cursor:pointer}
+#hud{position:absolute;inset:0 0 auto 0;display:flex;flex-wrap:wrap;row-gap:6px;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 8px) calc(env(safe-area-inset-right,0px) + 14px) 8px calc(env(safe-area-inset-left,0px) + 14px);pointer-events:none}
+#chap{font-family:var(--display);font-size:clamp(14px,2.2vw,20px);letter-spacing:.03em;text-shadow:0 2px 6px rgba(0,0,0,.7);white-space:nowrap}
+#prog{order:3;flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:700;color:var(--sail);text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.dots{display:flex;gap:6px}
+.dots i{width:12px;height:12px;border-radius:50%;border:2px solid var(--brass);box-sizing:border-box}
+.dots i.on{background:var(--brass)}
+.bar{flex:1;height:8px;border-radius:99px;background:rgba(168,190,198,.25);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--brass)}
+#mute{pointer-events:auto;font:inherit;font-weight:700;font-size:13px;color:var(--sail);background:rgba(13,22,32,.6);border:1px solid rgba(227,173,76,.5);border-radius:99px;padding:5px 12px;cursor:pointer}
+#mute:focus-visible,.go:focus-visible{outline:3px solid var(--sail);outline-offset:3px}
+#gust{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);transform:translateX(-50%);font-weight:800;font-size:clamp(14px,2vw,18px);letter-spacing:.02em;padding:4px 14px;border-radius:99px;white-space:nowrap;pointer-events:none;transition:opacity .3s;background:rgba(13,22,32,.7);border:1px solid var(--mist);color:var(--sail)}
+#gust.tail{border-color:#6fcf97;color:#bff0d2}
+#gust.head{border-color:var(--coral);color:#ffd2c7}
+#hint{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 108px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);text-align:center;background:rgba(13,22,32,.72);border:1px solid rgba(227,173,76,.3);padding:6px 16px;border-radius:18px;font-weight:700;font-size:clamp(13px,1.9vw,17px);pointer-events:none;box-sizing:border-box}
+#toast{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);font-family:var(--display);font-size:clamp(26px,5vw,46px);color:var(--brass);text-shadow:0 3px 12px rgba(0,0,0,.8);white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none}
+.pad{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:80px;height:80px;border-radius:50%;font-size:32px;-webkit-user-select:none;user-select:none;line-height:1;color:var(--sail);background:rgba(13,22,32,.6);border:2px solid rgba(243,229,198,.5);cursor:pointer;touch-action:none}
+.pad.on{background:rgba(227,173,76,.55);border-color:var(--brass)}
+#padL{left:calc(env(safe-area-inset-left,0px) + 16px)}#padR{right:calc(env(safe-area-inset-right,0px) + 16px)}
+#card{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) calc(env(safe-area-inset-right,0px) + 16px) calc(env(safe-area-inset-bottom,0px) + 12px) calc(env(safe-area-inset-left,0px) + 16px);background:rgba(8,14,20,.35)}
+.page{max-width:480px;width:100%;max-height:100%;overflow:auto;box-sizing:border-box;background:var(--page);border:1px solid rgba(227,173,76,.55);border-radius:10px;padding:20px 24px;display:flex;flex-direction:column;gap:10px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass);font-weight:800}
+.page h2{font-family:var(--display);font-weight:400;font-size:clamp(26px,4.4vw,40px);line-height:1.05;margin:0;text-wrap:balance}
+#cb{display:flex;flex-direction:column;gap:8px}
+#cb p{margin:0;font-size:clamp(15px,2vw,18px);line-height:1.45;color:var(--sail);opacity:.92}
+.who{font-weight:800;color:var(--brass)}
+.how{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.key{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--mist);color:var(--mist);border-radius:6px;padding:2px 8px}
+.go{align-self:flex-start;margin-top:6px;font:inherit;font-weight:800;font-size:18px;color:var(--ink);background:var(--brass);border:0;border-radius:999px;padding:10px 24px;cursor:pointer}
+.go:hover{background:var(--sail)}
+@media (max-height:460px){.page{padding:14px 20px;gap:6px;max-width:560px}.page h2{font-size:28px}#cb p{font-size:15px;line-height:1.35}.go{padding:9px 22px;font-size:17px;margin-top:2px}}
+#rotate{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;background:var(--ink);padding:24px max(24px,env(safe-area-inset-right,0px)) 24px max(24px,env(safe-area-inset-left,0px))}
+#rotate h2{font-family:var(--display);font-weight:400;font-size:34px;margin:0;color:var(--brass)}
+#rotate p{margin:0;font-size:18px;max-width:28ch;line-height:1.4}
+#rotate .phone{width:60px;height:100px;border:4px solid var(--sail);border-radius:12px;animation:turn 2.4s ease-in-out infinite}
+@keyframes turn{0%,25%{transform:rotate(-90deg)}55%,100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){#rotate .phone{animation:none}}
+@media (orientation:landscape) and (max-height:500px){#rotate{display:flex}}
+</style>
+
+<div id="rotate" role="alert"><div class="phone"></div><h2>Hold your phone upright</h2><p>This version of the Zephyr plays in portrait. Turn your phone back up to keep sailing.</p></div>
+<div id="wrap"><div id="stage">
+  <canvas id="c" aria-label="Zephyr Sky Sailor game"></canvas>
+  <div id="hud"><div id="chap"></div><div id="prog"></div><button id="mute" type="button" aria-pressed="false">♪ Sound on</button></div>
+  <div id="gust" hidden></div>
+  <div id="hint" hidden></div>
+  <div id="toast" aria-live="polite"></div>
+  <button class="pad" id="padL" type="button" aria-label="Slow down or back up" hidden>◀</button>
+  <button class="pad" id="padR" type="button" aria-label="Sail forward" hidden>▶</button>
+  <div id="card" hidden><div class="page" role="dialog" aria-labelledby="ch">
+    <div class="kicker" id="ck"></div><h2 id="ch"></h2><div id="cb"></div>
+    <button class="go" id="cgo" type="button"></button>
+  </div></div>
+</div></div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const cvs=$('c'),ctx=cvs.getContext('2d'),stage=$('stage'),wrap=$('wrap');
+const chapEl=$('chap'),progEl=$('prog'),hintEl=$('hint'),toastEl=$('toast'),gustEl=$('gust'),card=$('card'),ck=$('ck'),chH=$('ch'),cb=$('cb'),cgo=$('cgo'),muteBtn=$('mute'),padL=$('padL'),padR=$('padR');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const R=Math.random,BX=140,K=Math.PI*2/460;
+let H=900,SEA=594;
+const mod=(a,n)=>((a%n)+n)%n,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=(k,dt)=>Math.min(1,k*dt);
+let W=800,scale=1,dpr=1;
+
+function resize(){
+  const vv=window.visualViewport,vw=vv?vv.width:innerWidth,vh=vv?vv.height:innerHeight;
+  W=480;scale=vw/W;H=vh/scale;
+  if(H<640){H=640;scale=vh/H;}
+  SEA=Math.round(H*.66);
+  dpr=Math.min(2,devicePixelRatio||1);
+  cvs.style.width=W*scale+'px';cvs.style.height=H*scale+'px';
+  cvs.width=Math.round(W*scale*dpr);cvs.height=Math.round(H*scale*dpr);
+  ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
+}
+addEventListener('resize',resize);
+addEventListener('orientationchange',()=>setTimeout(resize,250));
+if(window.visualViewport)visualViewport.addEventListener('resize',resize);
+resize();
+
+/* ---------- sound ---------- */
+let ac=null,muted=false;
+function ensureAudio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(ac&&ac.state==='suspended')ac.resume();}
+function tone(f,d,type='sine',v=.1,slide=0){
+  if(!ac||muted)return;const n=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,n);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,n+d);
+  g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(v,n+.03);g.gain.exponentialRampToValueAtTime(.0001,n+d);
+  o.connect(g).connect(ac.destination);o.start(n);o.stop(n+d+.02);
+}
+function noise(d,v=.2,f=800){
+  if(!ac||muted)return;const len=Math.floor(ac.sampleRate*d),b=ac.createBuffer(1,len,ac.sampleRate),c=b.getChannelData(0);
+  for(let i=0;i<len;i++){const p=i/len;c[i]=(R()*2-1)*Math.sin(Math.PI*p);}
+  const s=ac.createBufferSource();s.buffer=b;const fl=ac.createBiquadFilter();fl.type='bandpass';fl.frequency.value=f;fl.Q.value=.7;
+  const g=ac.createGain();g.gain.value=v;s.connect(fl).connect(g).connect(ac.destination);s.start();
+}
+const sfx={
+  flap(){noise(.35,.16,1100);},
+  ring(){tone(784,.2);setTimeout(()=>tone(1175,.35),100)},
+  tick(){tone(660,.12,'triangle',.05)},
+  wind(){noise(1.2,.12,600)},
+  surf(){[392,494,587,784].forEach((f,i)=>setTimeout(()=>tone(f,.4,'triangle',.1),i*110))},
+  crash(){noise(.7,.3,240);tone(160,.6,'triangle',.06,.5)},
+  splash(){noise(.5,.18,800)},
+  thunder(){noise(1.6,.22,110)},
+  fanfare(){[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.6,'triangle',.1),i*160))}
+};
+muteBtn.addEventListener('click',()=>{muted=!muted;muteBtn.textContent=muted?'♪ Sound off':'♪ Sound on';muteBtn.setAttribute('aria-pressed',muted);muteBtn.blur();ensureAudio();});
+
+/* ---------- ui helpers ---------- */
+let cardOpen=false,cardCb=null,toastTimer=null;
+function showCard(k,h,body,btn,next){
+  ck.textContent=k;chH.textContent=h;cb.innerHTML=body;cgo.textContent=btn;cardCb=next;
+  card.hidden=false;cardOpen=true;hint('');gustEl.hidden=true;setTimeout(()=>cgo.focus({preventScroll:true}),60);
+}
+cgo.addEventListener('click',()=>{if(!cardOpen)return;ensureAudio();card.hidden=true;cardOpen=false;toastEl.style.opacity=0;const f=cardCb;cardCb=null;f&&f();});
+function toast(s,ms=1000){toastEl.textContent=s;toastEl.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.style.opacity=0,ms);}
+let hintAt=0,hintTimer=null;
+function hint(s){hintEl.textContent=s;hintEl.hidden=!s;hintAt=performance.now();clearTimeout(hintTimer);if(s)hintTimer=setTimeout(()=>{hintEl.hidden=true;},5000);}
+function controlUsed(){if(!hintEl.hidden&&performance.now()-hintAt>600){hintEl.hidden=true;clearTimeout(hintTimer);}}
+function chap(n){chapEl.textContent=['','Chapter 1 · The storm','Chapter 2 · The island','Chapter 3 · Flight home','The end'][n]||'';}
+function pads(on){padL.hidden=padR.hidden=!on;}
+
+/* ---------- world state ---------- */
+let t=0,off=0,scene='storm',mode='idle',st={},parts=[],flash=0,shake=0,fade=0,fadeDir=0,fadeCb=null;
+const boat={x:BX,wx:BX,y:SEA-12,vx:0,vy:0,rot:0,billow:0,hover:false,pulses:[]};
+const stars=Array.from({length:70},()=>({x:R(),y:R()*.6,s:R()*1.4+.4,p:R()*6}));
+function resetBoat(){Object.assign(boat,{x:BX,wx:BX,y:SEA-12,vx:0,vy:0,rot:0,billow:0,hover:false,pulses:[]});}
+function fadeTo(cb){fadeDir=1;fadeCb=cb;}
+
+/* wind gusts: telegraphed, then ease in and out */
+const wind={v:0,target:0,next:3,warn:0,pending:0,dur:0};
+function resetWind(){Object.assign(wind,{v:0,target:0,next:2.5+R()*2,warn:0,pending:0,dur:0});gustEl.hidden=true;}
+function updWind(dt,fast,slow,on){
+  if(!on){wind.target=0;wind.pending=0;wind.dur=0;}
+  else if(wind.pending){wind.warn-=dt;if(wind.warn<=0){wind.target=wind.pending;wind.pending=0;wind.dur=2+R()*1.6;}}
+  else if(wind.dur>0){wind.dur-=dt;if(wind.dur<=0){wind.target=0;wind.next=2.2+R()*3;}}
+  else{wind.next-=dt;if(wind.next<=0){wind.pending=R()<.5?fast:-slow;wind.warn=1.3;sfx.wind();}}
+  wind.v+=(wind.target-wind.v)*ease(1.3,dt);
+  const dir=wind.pending||wind.target;
+  if(dir&&on){gustEl.hidden=false;gustEl.className=dir>0?'tail':'head';
+    gustEl.textContent=(wind.pending?'Gust coming! ':'')+(dir>0?'Tailwind → faster':'← Headwind: slower');}
+  else gustEl.hidden=true;
+  if(Math.abs(wind.v)>12&&R()<dt*Math.abs(wind.v)*.25){
+    const s=Math.sign(wind.v);parts.push({x:s>0?-30:W+30,y:60+R()*(SEA-90),vx:s*(420+R()*120),vy:0,g:0,life:2.2,max:2.2,len:30+R()*30,c:'rgba(243,229,198,.5)'});
+  }
+}
+
+/* water: big rolling swells in the storm, calm elsewhere */
+function surf(wx){
+  if(scene==='storm'){
+    let y=SEA-45*Math.sin(K*(wx-190*t))+3*Math.sin(wx*.05+t*2.4);
+    if(st.giants)for(const g of st.giants){const d=wx-g.x;y-=g.h*Math.exp(-(d*d)/(2*115*115));}
+    return y;
+  }
+  return SEA+Math.sin(wx*.018+t*1.6)*4+Math.sin(wx*.041-t*2.2)*2.5;
+}
+const waterY=sx=>surf(sx+off);
+
+function renderProg(){
+  if(st.kind==='storm'||st.kind==='flight')progEl.innerHTML=`<span class="bar"><i id="pbar"></i></span><span>${st.kind==='storm'?'Island':'Home'}</span>`;
+  else if(st.kind==='island')progEl.innerHTML='<span>Rings</span><span class="dots">'+Array.from({length:5},(_,i)=>`<i class="${i<st.done?'on':''}"></i>`).join('')+'</span>';
+  else progEl.innerHTML='';
+}
+function setBar(f){const b=$('pbar');if(b)b.style.width=Math.round(clamp(f,0,1)*100)+'%';}
+
+/* ---------- particles ---------- */
+function splash(x,y,n=10){for(let i=0;i<n;i++)parts.push({x,y,vx:(R()-.5)*120,vy:-R()*160-40,g:420,life:.9,max:.9,r:2+R()*2,c:'#dceff2'});}
+function sparkle(x,y){for(let i=0;i<16;i++){const a=R()*Math.PI*2,s=50+R()*100;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,g:0,life:.8,max:.8,r:2.5,c:'#f6cf75'});}}
+function puff(){parts.push({x:boat.x-30,y:boat.y-22+(R()-.5)*26,vx:-200,vy:0,g:0,life:.5,max:.5,len:-22,c:'#ffffff'});}
+
+/* ---------- story flow ---------- */
+function title(){
+  scene='storm';mode='idle';st={};resetBoat();resetWind();pads(false);chap(0);renderProg();
+  showCard('Inspired by The Wreck of the Zephyr by Chris Van Allsburg','Zephyr, Sky Sailor',
+   `<p>A boy who sails better than anyone in his village takes his little boat, the Zephyr, out to sea. A storm is coming. Somewhere past the reef is an island where sailors know a secret: how to sail through the sky.</p>`,
+   'Set sail',introStorm);
+}
+function introStorm(){
+  scene='storm';mode='idle';st={};resetBoat();resetWind();pads(false);chap(1);renderProg();
+  showCard('Chapter 1','Into the storm',
+   `<p class="how"><span class="key">▶ / →</span> sail forward <span class="key">◀ / ←</span> slow down or back up</p>
+    <p>Rocks hide just under the water, and the Zephyr’s keel sticks down deep. The swells roll past faster than the Zephyr can sail, so you can’t stay on one. Start across a rock just as a swell lifts you. A rock’s edge turns <b style="color:#8fe0b0">green</b> when the water above it is deep enough.</p>
+    <p>Gusts will push you forward or back. At the reef, wait for a giant wave from behind. Sail hard when it reaches you and it will carry you over.</p>`,
+   'Sail into the storm',startStorm);
+}
+function startStorm(){
+  scene='storm';mode='storm';resetBoat();resetWind();pads(true);
+  const xs=[650,1170,1720,2280,2820];
+  const rocks=xs.map((x,i)=>({x,w:64+R()*26,top:SEA+4+R()*6,seed:R()}));
+  const reef={x:3400,w:380,top:SEA-30};
+  st={kind:'storm',rocks,reef,giants:[],zone:3020,gNext:0,told:false,surfTold:false,cam:0,finish:reef.x+reef.w+170,fading:false};
+  hint('Hold ▶ to sail. Wait for a swell before crossing a rock.');renderProg();
+}
+function introIsland(){
+  scene='island';mode='idle';st={};resetBoat();resetWind();pads(false);chap(2);renderProg();
+  showCard('Chapter 2','The island of flying boats',
+   `<p>The giant wave carried the Zephyr far over the reef. When the boy woke up on the sand, he could hardly believe his eyes. Boats were sailing through the air above the harbor.</p>
+    <p><span class="who">The old sailor:</span> “Out here we sail on the wind. Each tap fills your sail and lifts you gently, then you glide back down. Find a steady rhythm. Fly through five golden rings and I’ll know you’re ready.”</p>
+    <p class="how"><span class="key">Tap</span><span class="key">Click</span><span class="key">Space</span></p>`,
+   'Learn to fly',startIsland);
+}
+function startIsland(){
+  scene='island';mode='island';resetBoat();resetWind();
+  const ys=[150,230,300,190,260].map(d=>SEA-d);
+  st={kind:'island',started:false,rings:ys.map((y,i)=>({x:W+80+i*340,y,done:false,ok:false})),done:0,need:5,finished:false};
+  hint('Tap to fill the sail and lift off');renderProg();
+}
+function introFlight(){
+  scene='flight';mode='idle';st={};resetBoat();resetWind();boat.hover=true;boat.y=SEA-230;chap(3);renderProg();
+  showCard('Chapter 3','Fly home',
+   `<p><span class="who">The old sailor:</span> “You’re a natural. Now fly home. Stay clear of the sea stacks below and the storm clouds above.”</p>
+    <p>Tailwinds will rush you toward the gaps and headwinds will hold you back, so watch the wind and time your taps.</p>`,
+   'Fly home',startFlight);
+}
+function startFlight(){
+  scene='flight';mode='flight';resetBoat();resetWind();boat.y=SEA-230;
+  const ps=[];let x=W+160,prev=SEA-230;
+  for(let i=0;i<12;i++){
+    const gap=Math.max(170,200-i*2.6),lo=120+gap/2,hi=SEA-44-gap/2;
+    const cy=clamp(prev+(R()-.5)*170,lo,hi);prev=cy;
+    ps.push({x,gap,cy,w:72,passed:false});x+=310;
+  }
+  st={kind:'flight',started:false,ps,passed:0,total:12,home:null};
+  hint('Tap to take off');renderProg();
+}
+function win(){
+  mode='idle';sfx.fanfare();hint('');gustEl.hidden=true;
+  fadeTo(()=>{scene='dawn';st={};resetBoat();resetWind();boat.hover=true;boat.y=SEA-230;chap(4);renderProg();
+    setTimeout(()=>showCard('The end','Home at dawn',
+      `<p>The Zephyr glided over the harbor just as the sun came up. The boy told everyone in the village that he had sailed through the sky. Nobody believed him.</p><p>But you know it’s true.</p>`,
+      'Play again',introStorm),700);});
+}
+function lose(kind){
+  if(mode==='lost')return;const retry=mode==='storm'?startStorm:startFlight;mode='lost';pads(false);
+  sfx.crash();shake=5;splash(boat.x,boat.y+16,18);hint('');gustEl.hidden=true;
+  const m={rock:['Scraaape!','The Zephyr’s keel hit a rock. Wait until a swell lifts you and the rock glows green, then sail across.'],
+    reef:['Wrecked on the reef!','Normal swells are too small for the reef. Wait for a giant wave behind you, get on top of it, and ride it across.'],
+    sky:['Splashdown!','The Zephyr bumped a sea stack or a storm cloud. Watch for gusts: a tailwind gets you to the next gap sooner.']}[kind];
+  setTimeout(()=>showCard('Try again',m[0],`<p>${m[1]}</p>`,'Try again',retry),900);
+}
+
+/* ---------- input ---------- */
+const keys={l:false,r:false},ptr=new Map();
+const held=()=>({l:keys.l||[...ptr.values()].includes('l'),r:keys.r||[...ptr.values()].includes('r')});
+function press(){
+  ensureAudio();if(cardOpen)return;controlUsed();
+  if(mode==='island'||mode==='flight')flap();
+}
+function flap(){
+  if(mode==='island'&&st.finished)return;
+  if(!st.started){st.started=true;st.grace=.6;if(mode==='island')boat.vy=Math.min(boat.vy,-170);hint(mode==='island'?'Keep a steady rhythm. Fly through the rings!':'');}
+  boat.pulses.push(0);boat.billow=1;sfx.flap();puff();
+}
+cvs.addEventListener('pointerdown',e=>{
+  e.preventDefault();ensureAudio();if(cardOpen)return;
+  if(mode==='storm'){controlUsed();const r=cvs.getBoundingClientRect();ptr.set(e.pointerId,e.clientX-r.left<r.width/2?'l':'r');}
+  else press();
+});
+for(const [el,d] of [[padL,'l'],[padR,'r']]){
+  el.addEventListener('pointerdown',e=>{e.preventDefault();ensureAudio();controlUsed();ptr.set(e.pointerId,d);try{el.setPointerCapture(e.pointerId);}catch(_){}});
+}
+for(const ev of ['pointerup','pointercancel'])addEventListener(ev,e=>ptr.delete(e.pointerId));
+addEventListener('blur',()=>{ptr.clear();keys.l=keys.r=false;});
+addEventListener('touchend',ensureAudio,{passive:true});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+addEventListener('keydown',e=>{
+  const k=e.code;
+  if(cardOpen){if((k==='Space'||k==='Enter')&&document.activeElement!==cgo){e.preventDefault();cgo.click();}return;}
+  if(k==='ArrowLeft'||k==='KeyA'){keys.l=true;controlUsed();e.preventDefault();}
+  else if(k==='ArrowRight'||k==='KeyD'){keys.r=true;controlUsed();e.preventDefault();}
+  else if(k==='Space'||k==='ArrowUp'||k==='KeyW'){e.preventDefault();if(!e.repeat)press();}
+});
+addEventListener('keyup',e=>{const k=e.code;if(k==='ArrowLeft'||k==='KeyA')keys.l=false;if(k==='ArrowRight'||k==='KeyD')keys.r=false;});
+
+/* ---------- physics ---------- */
+function floatOnWater(dt,wx){
+  const ty=surf(wx)-12;boat.y+=(ty-boat.y)*ease(9,dt);
+  const tr=Math.atan2(surf(wx+22)-surf(wx-22),44)*.8;boat.rot+=(tr-boat.rot)*ease(4,dt);
+}
+function glide(dt){
+  // each tap is a soft lift that swells and fades over a third of a second
+  let lift=0;boat.pulses=boat.pulses.map(a=>a+dt).filter(a=>a<.34);
+  for(const a of boat.pulses)lift+=1150*Math.sin(Math.PI*a/.34);
+  boat.vy+=(430-lift)*dt;boat.vy*=1-dt*.9;boat.vy=clamp(boat.vy,-230,240);
+  boat.y+=boat.vy*dt;
+  boat.rot+=(clamp(boat.vy*.0016,-.32,.4)-boat.rot)*ease(5,dt);
+}
+
+/* ---------- updates ---------- */
+function hitsBoat(x,w,top){
+  return (boat.wx+8>x&&boat.wx-20<x+w&&boat.y+33>top)||(boat.wx+28>x&&boat.wx-28<x+w&&boat.y+18>top);
+}
+function updStorm(dt){
+  const h=held();padL.classList.toggle('on',h.l);padR.classList.toggle('on',h.r);
+  updWind(dt,55,55,true);
+  // swells move at 190; the boat tops out below that, so it can't ride one forever
+  let surfing=false;
+  for(const g of st.giants){g.age+=dt;g.x+=210*dt;g.h=Math.min(160,g.age*120);if(g.h>110&&Math.abs(boat.wx-g.x)<95)surfing=true;}
+  const target=((h.r&&!h.l)?120:(h.l&&!h.r)?-90:15)+(surfing?70:0);
+  boat.vx+=(target+wind.v-boat.vx)*ease(1.4,dt);
+  boat.vx=Math.min(boat.vx,surfing?200:180);
+  boat.wx+=boat.vx*dt;if(boat.wx<60){boat.wx=60;boat.vx=Math.max(0,boat.vx);}
+  if(boat.wx>st.zone){
+    st.gNext-=dt;
+    if(st.gNext<=0){st.giants.push({x:st.cam-280,h:0,age:0});st.gNext=7.5;toast('Giant wave behind you!',1400);
+      if(!st.told){st.told=true;hint('Get on top of the giant wave, then ride it over the reef.');}}
+  }
+  st.giants=st.giants.filter(g=>g.x<st.finish+900);
+  if(surfing&&!st.surfTold){st.surfTold=true;toast('Surfing!',1200);sfx.surf();}
+  floatOnWater(dt,boat.wx);
+  st.cam+=(boat.wx-W*.32-st.cam)*ease(2.2,dt);off=st.cam;boat.x=boat.wx-st.cam;
+  setBar(boat.wx/st.finish);
+  for(const r of st.rocks)if(hitsBoat(r.x,r.w,r.top))return lose('rock');
+  if(hitsBoat(st.reef.x,st.reef.w,st.reef.top))return lose('reef');
+  if(boat.wx>st.finish&&!st.fading){st.fading=true;pads(false);gustEl.hidden=true;hint('');toast('Over the reef!',1400);sfx.fanfare();fadeTo(introIsland);mode='idle';}
+  if(!reduce&&R()<dt*.1){flash=.6;setTimeout(sfx.thunder,300);}
+}
+function updIsland(dt){
+  updWind(dt,80,60,st.started&&st.done>=2&&!st.finished);
+  const sp=st.started&&!st.finished?Math.max(60,150+wind.v):0;off+=sp*dt;
+  if(st.finished){boat.y+=(SEA-230-boat.y)*ease(2,dt);boat.vy=0;boat.rot*=1-ease(3,dt);}
+  else if(!st.started)floatOnWater(dt,boat.x+off);
+  else{
+    glide(dt);
+    if(boat.y<100){boat.y=100;boat.vy=Math.max(0,boat.vy);}
+    st.grace=Math.max(0,(st.grace||0)-dt);
+    if(st.grace<=0&&boat.y+10>waterY(boat.x)&&boat.vy>0){st.started=false;boat.vy=0;boat.pulses=[];splash(boat.x,boat.y+20,10);sfx.splash();
+      toast('Splash!');hint('Tap to lift off again. Try tapping a little more often.');}
+  }
+  for(const r of st.rings){
+    r.x-=sp*dt;
+    if(!r.done&&r.x<boat.x){
+      r.done=true;
+      if(st.started&&Math.abs(boat.y-12-r.y)<60){r.ok=true;st.done++;sparkle(r.x,r.y);sfx.ring();renderProg();
+        if(st.done===2)toast('Watch the wind now!',1300);
+        if(st.done>=st.need){st.finished=true;toast('You can fly!',1600);hint('');gustEl.hidden=true;
+          setTimeout(()=>{if(mode==='island')introFlight();},1700);}}
+      else{const maxX=Math.max(W+80,...st.rings.filter(q=>q!==r&&!q.ok).map(q=>q.x));r.x=maxX+340;r.done=false;toast('Missed one',800);}
+    }
+  }
+  st.rings=st.rings.filter(r=>!(r.ok&&r.x<-100));
+}
+function updFlight(dt){
+  updWind(dt,95,75,st.started&&!st.home);
+  if(!st.started){boat.y+=(SEA-230+Math.sin(t*2.2)*6-boat.y)*ease(3,dt);boat.rot*=1-ease(3,dt);return;}
+  const sp=Math.max(70,165+wind.v);off+=sp*dt;
+  glide(dt);
+  if(boat.y<100){boat.y=100;boat.vy=Math.max(0,boat.vy);}
+  if(boat.y+26>waterY(boat.x))return lose('sky');
+  for(const p of st.ps){
+    p.x-=sp*dt;
+    if(!p.passed&&p.x+p.w<boat.x-28){p.passed=true;st.passed++;sfx.tick();}
+    if(boat.x+26>p.x+4&&boat.x-26<p.x+p.w-4&&(boat.y-40<p.cy-p.gap/2||boat.y+24>p.cy+p.gap/2))return lose('sky');
+  }
+  setBar(st.passed/st.total);
+  if(st.passed===st.total&&!st.home){st.home={x:W+80};hint('Fly to the lighthouse!');toast('Home is in sight!',1400);}
+  if(st.home){st.home.x-=sp*dt;if(st.home.x<W*.72)win();}
+}
+function updIdle(dt){
+  off+=30*dt;
+  if(boat.hover){boat.y+=(SEA-230+Math.sin(t*1.8)*8-boat.y)*ease(2.5,dt);boat.rot*=1-ease(3,dt);}
+  else floatOnWater(dt,boat.x+off);
+  if(scene==='storm'&&!reduce&&R()<dt*.07)flash=.5;
+}
+function updLost(dt){boat.rot+=(.45-boat.rot)*ease(1.5,dt);boat.y+=(SEA-4-boat.y)*ease(1,dt);}
+
+function update(dt){
+  boat.billow=Math.max(0,boat.billow-dt*2);
+  if(mode==='storm')updStorm(dt);else if(mode==='island')updIsland(dt);else if(mode==='flight')updFlight(dt);
+  else if(mode==='lost')updLost(dt);else updIdle(dt);
+  for(const p of parts){p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}
+  parts=parts.filter(p=>p.life>0);
+  flash=Math.max(0,flash-dt*2.5);shake=Math.max(0,shake-dt*12);
+  if(fadeDir){fade+=fadeDir*dt*1.8;
+    if(fadeDir>0&&fade>=1){fade=1;fadeDir=-1;const f=fadeCb;fadeCb=null;f&&f();}
+    else if(fadeDir<0&&fade<=0){fade=0;fadeDir=0;}}
+}
+
+/* ---------- drawing ---------- */
+const SKY={storm:['#0a1117','#1c2e36','#34484e'],island:['#1d2547','#7a5a7c','#eaa96a'],flight:['#071026','#142a4e','#2c4670'],dawn:['#2f3f6d','#c98a86','#f6c27f']};
+const SEAC={storm:['#2a4c57','#0a1a20'],island:['#2f6170','#10303b'],flight:['#1c3a5a','#081425'],dawn:['#4f7894','#1b3550']};
+
+function drawSky(){
+  const c=SKY[scene],g=ctx.createLinearGradient(0,0,0,SEA);
+  g.addColorStop(0,c[0]);g.addColorStop(.6,c[1]);g.addColorStop(1,c[2]);
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  if(scene!=='storm'){
+    const a=scene==='flight'?1:scene==='island'?.5:.25;
+    for(const s of stars){ctx.globalAlpha=a*(.5+.5*Math.sin(t*1.5+s.p));ctx.fillStyle='#f3e5c6';
+      ctx.fillRect(mod(s.x*W-off*.02,W),s.y*SEA*.8,s.s,s.s);}
+    ctx.globalAlpha=1;
+  }
+  if(scene==='flight'){
+    ctx.fillStyle='rgba(243,229,198,.12)';ctx.beginPath();ctx.arc(W*.82,88,58,0,7);ctx.fill();
+    ctx.fillStyle='#efe3c4';ctx.beginPath();ctx.arc(W*.82,88,34,0,7);ctx.fill();
+    ctx.fillStyle='rgba(160,150,120,.35)';ctx.beginPath();ctx.arc(W*.82-10,80,7,0,7);ctx.arc(W*.82+9,97,5,0,7);ctx.fill();
+  }
+  if(scene==='island'||scene==='dawn'){
+    const sx=scene==='island'?W*.7:W*.55,sy=scene==='island'?SEA-50:SEA-20;
+    const g2=ctx.createRadialGradient(sx,sy,10,sx,sy,170);g2.addColorStop(0,'rgba(255,214,140,.65)');g2.addColorStop(1,'rgba(255,214,140,0)');
+    ctx.fillStyle=g2;ctx.fillRect(0,0,W,SEA);
+    ctx.fillStyle='#f8d590';ctx.beginPath();ctx.arc(sx,sy,46,0,7);ctx.fill();
+  }
+  if(scene==='storm'){
+    for(let i=0;i<9;i++){const x=mod(i*170-off*.12-t*8,W+300)-150,y=40+(i%3)*30;
+      ctx.fillStyle=i%2?'rgba(14,22,28,.75)':'rgba(30,44,52,.7)';ctx.beginPath();
+      ctx.ellipse(x,y,110,38,0,0,7);ctx.ellipse(x+70,y+16,80,30,0,0,7);ctx.fill();}
+  }
+}
+function hills(color,base,amp,k,par,seed){
+  ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(0,SEA+6);
+  for(let x=0;x<=W+10;x+=10){const u=x+off*par;ctx.lineTo(x,base-amp*(.5+.5*Math.sin(u*k+seed))*(.6+.4*Math.sin(u*k*.37+seed*2)));}
+  ctx.lineTo(W,SEA+6);ctx.closePath();ctx.fill();
+}
+function palm(x,y,s,col='#14231f'){
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.strokeStyle=col;ctx.lineWidth=4;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(6,-30,2,-62);ctx.stroke();
+  ctx.lineWidth=3;for(const a of[-2.6,-2.1,-1.2,-.5,-.1]){ctx.beginPath();ctx.moveTo(2,-62);
+    ctx.quadraticCurveTo(2+Math.cos(a)*22,-68+Math.sin(a)*22,2+Math.cos(a)*38,-48+Math.sin(a)*14);ctx.stroke();}
+  ctx.restore();
+}
+function drawFar(){
+  if(scene==='storm'){
+    hills('#18282e',SEA-6,46,.006,.15,1);
+    if(st.finish){const ix=st.finish+120-st.cam*1;
+      if(ix<W+400){ctx.fillStyle='#16302b';ctx.beginPath();ctx.moveTo(ix-60,SEA+10);ctx.quadraticCurveTo(ix+80,SEA-90,ix+400,SEA-70);ctx.lineTo(ix+400,SEA+10);ctx.fill();
+        palm(ix+80,SEA-48,1.1,'#0f211d');palm(ix+170,SEA-62,.9,'#0f211d');}}
+  }else if(scene==='island'){
+    hills('#3d3c5e',SEA-30,90,.005,.12,2);hills('#1d3733',SEA,60,.009,.35,4);
+    for(let i=0;i<5;i++){const x=mod(i*230-off*.35,W+230)-115;palm(x,SEA-24-20*Math.abs(Math.sin(i*1.7)),.9);}
+    for(let i=0;i<4;i++){const x=mod(i*300+t*24-off*.25,W+200)-100,y=SEA*.18+i*SEA*.11+Math.sin(t*1.2+i)*8;
+      drawBoat(x,y,Math.sin(t*.8+i)*.06,.38,0,'rgba(36,30,52,.75)');}
+  }else if(scene==='flight'){hills('#111e36',SEA-4,50,.007,.15,5);}
+  else{hills('#3b4a6e',SEA-14,70,.006,.1,3);hills('#24314e',SEA,30,.012,.2,6);}
+}
+function rockPath(x,w,top,seed){
+  ctx.beginPath();ctx.moveTo(x-6,H+10);const pts=[];
+  for(let i=0;i<=5;i++){const px=x+w*i/5,py=top+((i===0||i===5)?14:6*(1-Math.abs(Math.sin(seed*10+i*2.3))));pts.push([px,py]);ctx.lineTo(px,py);}
+  ctx.lineTo(x+w+6,H+10);ctx.closePath();return pts;
+}
+function drawRockAt(sx,w,top,seed,col,safe){
+  const pts=rockPath(sx,w,top,seed);ctx.fillStyle=col;ctx.fill();
+  ctx.strokeStyle=safe?'#8fe0b0':'#e2725b';ctx.lineWidth=3;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=safe?10:4;
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();ctx.shadowBlur=0;
+}
+const safeOver=(x,w,top)=>surf(x+w/2)<top-24&&surf(x+6)<top-22&&surf(x+w-6)<top-22;
+function drawReef(rf){
+  const sx=rf.x-st.cam,safe=safeOver(rf.x,rf.w,rf.top);
+  for(let i=0;i<rf.w;i+=46){const w=Math.min(48,rf.w-i);drawRockAt(sx+i,w,rf.top-8*Math.abs(Math.sin(i*.07)),i*.13,'#5b3a3a',safe);}
+  ctx.strokeStyle='#e2725b';ctx.lineWidth=3;ctx.lineCap='round';
+  for(let i=20;i<rf.w;i+=55){const bx=sx+i,by=rf.top-14;
+    ctx.beginPath();ctx.moveTo(bx,by+16);ctx.lineTo(bx,by);ctx.moveTo(bx,by+8);ctx.lineTo(bx-8,by-2);ctx.moveTo(bx,by+6);ctx.lineTo(bx+8,by-4);ctx.stroke();}
+}
+function drawPillar(p){
+  const top=p.cy-p.gap/2,bot=p.cy+p.gap/2;
+  ctx.fillStyle='#7d8fa3';ctx.fillRect(p.x,0,p.w,top-16);
+  ctx.fillStyle='#95a6b8';
+  ctx.beginPath();ctx.arc(p.x+12,top-18,20,0,7);ctx.arc(p.x+37,top-14,24,0,7);ctx.arc(p.x+61,top-18,19,0,7);ctx.fill();
+  ctx.fillStyle='rgba(13,22,32,.25)';ctx.fillRect(p.x+p.w-14,0,14,top-26);
+  ctx.fillStyle='#4a4540';ctx.beginPath();ctx.moveTo(p.x-8,SEA+20);ctx.lineTo(p.x+2,bot+14);ctx.lineTo(p.x+20,bot);ctx.lineTo(p.x+46,bot+5);ctx.lineTo(p.x+p.w+2,bot+16);ctx.lineTo(p.x+p.w+10,SEA+20);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#6c645a';ctx.lineWidth=2;for(let y=bot+30;y<SEA;y+=26){ctx.beginPath();ctx.moveTo(p.x+4,y);ctx.lineTo(p.x+p.w-2,y+6);ctx.stroke();}
+}
+function drawLighthouse(x){
+  ctx.fillStyle='#2b2f36';ctx.beginPath();ctx.moveTo(x-110,SEA+10);ctx.quadraticCurveTo(x-60,SEA-46,x,SEA-40);ctx.quadraticCurveTo(x+80,SEA-44,x+140,SEA+10);ctx.fill();
+  const top=SEA-170;
+  ctx.fillStyle='#efe6d2';ctx.beginPath();ctx.moveTo(x-18,SEA-40);ctx.lineTo(x-12,top);ctx.lineTo(x+12,top);ctx.lineTo(x+18,SEA-40);ctx.fill();
+  ctx.fillStyle='#c8362e';for(let i=0;i<3;i++){const y=SEA-70-i*38;ctx.fillRect(x-17+i*1.5,y,34-i*3,14);}
+  ctx.fillStyle='#e3ad4c';ctx.fillRect(x-14,top-20,28,20);ctx.fillStyle='#2b2f36';ctx.fillRect(x-17,top-26,34,6);
+  const a=Math.sin(t*1.2)*.5;ctx.fillStyle='rgba(255,226,150,.18)';ctx.beginPath();ctx.moveTo(x,top-10);
+  ctx.lineTo(x-420,top-10-200*Math.sin(a+.3));ctx.lineTo(x-420,top-10+120*Math.cos(a+.3));ctx.closePath();ctx.fill();
+}
+function drawSea(){
+  const c=SEAC[scene],g=ctx.createLinearGradient(0,SEA-60,0,H);g.addColorStop(0,c[0]);g.addColorStop(1,c[1]);
+  ctx.globalAlpha=scene==='storm'?.8:1;
+  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(0,H);for(let x=0;x<=W+8;x+=8)ctx.lineTo(x,waterY(x));ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+  ctx.globalAlpha=1;
+  ctx.strokeStyle='rgba(243,229,198,.4)';ctx.lineWidth=2;ctx.beginPath();for(let x=0;x<=W+8;x+=8)x?ctx.lineTo(x,waterY(x)):ctx.moveTo(x,waterY(x));ctx.stroke();
+  ctx.strokeStyle='rgba(243,229,198,.12)';
+  for(let i=0;i<16;i++){const x=mod(i*97-off*.9,W+40)-20,y=SEA+60+(i%6)*((H-SEA-70)/6);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+22,y);ctx.stroke();}
+  if(st.giants)for(const gw of st.giants){if(gw.h<40)continue;
+    const x=gw.x-st.cam,y=waterY(x),s=gw.h/160;
+    ctx.strokeStyle='rgba(243,240,230,.85)';ctx.lineWidth=5*s;ctx.beginPath();ctx.arc(x+26*s,y+18*s,30*s,Math.PI*1.05,Math.PI*1.9);ctx.stroke();
+    ctx.fillStyle='rgba(243,240,230,.7)';for(let i=0;i<6;i++){ctx.beginPath();ctx.arc(x-30+i*14+Math.sin(t*4+i)*3,y+4+Math.sin(i*2)*5,3*s+1,0,7);ctx.fill();}}
+}
+/* the Zephyr: green hull, white topsides, red pinstripe, swept triangular keel */
+function drawBoat(x,y,rot,s=1,bil=0,sil=null){
+  ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.scale(s,s);
+  const line='#1c2a2a';ctx.lineJoin='round';
+  // triangular keel, swooping back toward the stern
+  ctx.fillStyle=sil||'#17603c';ctx.beginPath();ctx.moveTo(16,15);ctx.quadraticCurveTo(6,27,-22,38);ctx.quadraticCurveTo(-14,26,-8,15);ctx.closePath();ctx.fill();
+  if(!sil){ctx.strokeStyle=line;ctx.lineWidth=1.2;ctx.stroke();}
+  // mast and boom
+  ctx.strokeStyle=sil||'#dfe3dc';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(2,4);ctx.lineTo(2,-56);ctx.stroke();
+  ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(2,-1);ctx.lineTo(38+bil*4,-1);ctx.stroke();
+  // mainsail with green trim
+  ctx.fillStyle=sil||'#fbfaf5';ctx.beginPath();ctx.moveTo(5,-54);ctx.quadraticCurveTo(26+bil*14,-28,37+bil*5,-3);ctx.lineTo(5,-3);ctx.closePath();ctx.fill();
+  if(!sil){ctx.strokeStyle='#1f7a4d';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(5,-54);ctx.quadraticCurveTo(26+bil*14,-28,37+bil*5,-3);ctx.stroke();
+    ctx.strokeStyle='rgba(28,42,42,.25)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(5,-30);ctx.lineTo(24+bil*8,-24);ctx.moveTo(5,-16);ctx.lineTo(31+bil*6,-12);ctx.stroke();}
+  // jib
+  ctx.fillStyle=sil||'#f1f0e8';ctx.beginPath();ctx.moveTo(-1,-48);ctx.quadraticCurveTo(-16-bil*9,-22,-27,-2);ctx.lineTo(-1,-2);ctx.closePath();ctx.fill();
+  if(!sil){ctx.strokeStyle='#1f7a4d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-1,-48);ctx.quadraticCurveTo(-16-bil*9,-22,-27,-2);ctx.stroke();}
+  // pennant
+  ctx.fillStyle=sil||'#1f7a4d';ctx.beginPath();ctx.moveTo(2,-56);ctx.lineTo(17,-52+Math.sin(t*5)*2);ctx.lineTo(2,-48);ctx.fill();
+  // hull
+  const hull=()=>{ctx.beginPath();ctx.moveTo(-42,2);ctx.lineTo(44,2);ctx.quadraticCurveTo(38,18,24,18);ctx.lineTo(-28,18);ctx.quadraticCurveTo(-37,16,-42,2);ctx.closePath();};
+  hull();ctx.fillStyle=sil||'#1f7a4d';ctx.fill();
+  if(!sil){
+    ctx.save();hull();ctx.clip();
+    ctx.fillStyle='#f6f5ef';ctx.fillRect(-46,0,94,7);
+    ctx.fillStyle='#c8362e';ctx.fillRect(-46,7.5,94,1.6);
+    ctx.restore();
+    hull();ctx.strokeStyle=line;ctx.lineWidth=1.4;ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawRain(){
+  ctx.strokeStyle='rgba(200,220,230,.2)';ctx.lineWidth=1.2;ctx.beginPath();
+  const n=reduce?30:80;for(let i=0;i<n;i++){const x=mod(i*53.7-t*160,W+40)-20,y=mod(i*91.3+t*620,H);ctx.moveTo(x,y);ctx.lineTo(x-6,y+16);}
+  ctx.stroke();
+}
+function draw(){
+  ctx.save();
+  if(shake>0&&!reduce)ctx.translate(Math.sin(t*50)*shake,Math.cos(t*43)*shake*.5);
+  drawSky();drawFar();
+  if(st.kind==='storm'){
+    for(const r of st.rocks){const sx=r.x-st.cam;if(sx>-140&&sx<W+40)drawRockAt(sx,r.w,r.top,r.seed,'#3c3a38',safeOver(r.x,r.w,r.top));}
+    drawReef(st.reef);
+  }
+  if(st.ps)for(const p of st.ps)if(p.x>-100&&p.x<W+100)drawPillar(p);
+  if(st.home)drawLighthouse(st.home.x);else if(scene==='dawn')drawLighthouse(W*.72);
+  drawSea();
+  if(st.rings)for(const r of st.rings){if(r.x<-60||r.x>W+60)continue;ctx.save();ctx.translate(r.x,r.y);ctx.lineWidth=7;
+    ctx.strokeStyle=r.ok?'rgba(227,173,76,.35)':'#e3ad4c';ctx.shadowColor='rgba(246,207,117,.9)';ctx.shadowBlur=r.ok?0:16;
+    ctx.beginPath();ctx.ellipse(0,0,16,58,0,0,7);ctx.stroke();ctx.restore();}
+  drawBoat(boat.x,boat.y,boat.rot,1,boat.billow);
+  for(const p of parts){ctx.globalAlpha=clamp(p.life/p.max,0,1)*(p.len?.7:1);
+    if(p.len){ctx.strokeStyle=p.c;ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-Math.sign(p.vx)*Math.abs(p.len),p.y);ctx.stroke();}
+    else{ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();}}
+  ctx.globalAlpha=1;
+  if(scene==='storm')drawRain();
+  ctx.restore();
+  if(flash>0){ctx.fillStyle=`rgba(220,235,255,${flash*.22})`;ctx.fillRect(0,0,W,H);}
+  if(fade>0){ctx.fillStyle=`rgba(13,22,32,${fade})`;ctx.fillRect(0,0,W,H);}
+}
+
+let last=performance.now();
+function loop(now){const dt=Math.min(.033,(now-last)/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(loop);}
+title();requestAnimationFrame(loop);
+})();
+</script>
+
+</body></html>

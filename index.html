@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI-CADE</title>
+<meta name="claude:search" content="A bright neon arcade launcher for a family's homemade browser games, puzzles and music toys. Glowing tiles in pink, cyan, lime and yellow show a screenshot of each game; games with several versions open a version picker. Feels like a neon-sign arcade or a game console home screen.">
+<meta name="apple-mobile-web-app-title" content="AI-CADE">
+<meta name="theme-color" content="#12002b">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Monoton&family=Bungee&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#12002b;--panel:#1d0743;--pink:#ff2bd6;--cyan:#00f0ff;--yel:#fff23a;--lime:#7dff3a;--orng:#ff8a1f;--ink:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);font:18px/1.3 Fredoka,system-ui,sans-serif;overflow-x:clip;background:radial-gradient(60vw 50vh at 10% 10%,rgba(255,43,214,.28),transparent 70%),radial-gradient(60vw 60vh at 95% 35%,rgba(0,240,255,.22),transparent 70%),radial-gradient(70vw 50vh at 30% 95%,rgba(125,255,58,.16),transparent 70%),var(--bg);background-attachment:fixed}
+h1,h2{margin:0;line-height:1.1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:40px 16px 14px;text-align:center}
+header h1{font:clamp(54px,15vw,120px)/1 Monoton,Bungee,sans-serif;color:#ffe6fb;letter-spacing:4px;text-shadow:0 0 6px #fff,0 0 14px var(--pink),0 0 30px var(--pink),0 0 60px var(--pink),0 0 90px #b300ff;animation:buzz 5s infinite}
+header h1 span{color:#e6fdff;text-shadow:0 0 6px #fff,0 0 14px var(--cyan),0 0 30px var(--cyan),0 0 60px var(--cyan)}
+@keyframes buzz{0%,92%,100%{opacity:1}93%{opacity:.55}94%{opacity:1}96%{opacity:.7}97%{opacity:1}}
+</style>
+<header><h1>AI-<span>CADE</span></h1></header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:6px 16px 30px}
+section{margin-top:30px}
+section h2{font:22px Bungee,sans-serif;color:var(--yel);text-shadow:0 0 12px rgba(255,242,58,.8);margin:0 0 16px 2px}
+section:nth-of-type(2) h2{color:var(--cyan);text-shadow:0 0 12px rgba(0,240,255,.8)}
+section:nth-of-type(3) h2{color:var(--lime);text-shadow:0 0 12px rgba(125,255,58,.8)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:18px}
+.g{--c:var(--pink);display:block;width:100%;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;text-decoration:none;background:var(--panel);border:3px solid var(--c);border-radius:18px;overflow:hidden;box-shadow:0 0 10px var(--c),0 0 26px color-mix(in srgb,var(--c) 55%,transparent),inset 0 0 12px color-mix(in srgb,var(--c) 40%,transparent);transition:transform .15s,box-shadow .15s}
+.g:nth-child(5n+2){--c:var(--cyan)}.g:nth-child(5n+3){--c:var(--lime)}.g:nth-child(5n+4){--c:var(--yel)}.g:nth-child(5n){--c:var(--orng)}
+.g:hover{transform:translateY(-4px) rotate(-1deg);box-shadow:0 0 14px var(--c),0 0 44px var(--c)}
+.g:active{transform:scale(.95)}
+.g:focus-visible{outline:4px solid #fff;outline-offset:3px}
+.g .scr{position:relative;aspect-ratio:4/3;background:#000}
+.g img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.2)}
+.g .tag{position:absolute;bottom:7px;right:7px;font:700 13px Fredoka,sans-serif;background:var(--c);color:#12002b;padding:3px 9px;border-radius:99px;box-shadow:0 0 10px var(--c)}
+.g b{display:block;padding:10px 12px 12px;font-weight:700;font-size:19px;line-height:1.15}
+footer{text-align:center;color:#c9b3f5;padding:10px 16px 34px;font-size:15px}
+</style>
+<main id="shelf"></main>
+<footer>Tip: in Safari, tap Share → Add to Home Screen</footer>
+
+<style>
+dialog{border:3px solid var(--cyan);border-radius:22px;background:var(--panel);color:var(--ink);padding:18px;width:min(560px,calc(100vw - 24px));box-shadow:0 0 16px var(--cyan),0 0 50px rgba(0,240,255,.5)}
+dialog::backdrop{background:rgba(6,2,16,.8)}
+dialog h2{font:22px Bungee,sans-serif;color:var(--yel);text-shadow:0 0 12px rgba(255,242,58,.7);margin:0 0 6px}
+dialog p{margin:0 0 14px;color:#c9bdf0}
+.vers{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.vers .g b{font-size:18px}
+.x{margin-top:16px;width:100%;min-height:48px;font:18px Bungee,sans-serif;color:#12002b;background:var(--pink);border:0;border-radius:99px;cursor:pointer;box-shadow:0 0 18px var(--pink)}
+</style>
+<dialog id="pick">
+  <h2 id="pt"></h2>
+  <p>Pick a version</p>
+  <div class="vers" id="pv"></div>
+  <button class="x" id="px" type="button">Back</button>
+</dialog>
+
+<script>
+{
+const U='https://claude.ai/artifact/';
+const shelves=[
+ {t:'Action',g:[
+  {n:'Vector Line',v:[['Phone version','T8Pbscp3VFwmwHsS2Q9kPy','vector-mobile'],['1 or 2 players (keyboard)','F1md7BsNvs8LGjznWuTcRN','vector-2p']]},
+  {n:'Zephyr Sky Sailor',v:[['Phone version','4Xs8zciPnN1xoMfBco2yRH','zephyr-mobile'],['Big-screen version','AoPahRRqaMEPpLyyBwreKB','zephyr']]},
+  {n:'Candy Monster Drive',v:[['Candy Monster Drive 2','9P2yFMRH5iPtZwrx23Bsuy','candy2'],['The first one','SPbSHSNCmXMU39gCnjXFWN','candy1']]},
+  {n:'Balloon Splat',v:[['Original','Jyc2HmoJtAN9QSTQ6uzP2t','balloon'],['2D','HhmA5uFiDoDbGr3kcbnofU','balloon-2d'],['Pixel','EtkQVV87d9MUDJHD2sRRhn','balloon-pixel']]},
+  {n:'Pumpkin Splat',v:[['','SJ33L6hzVLxKy7z36qQTXT','pumpkin']]},
+  {n:'Cats in Space Making Pizzas',v:[['','13uhnLJadzTmTBL5r9cmRx','cats-pizza']]}]},
+ {t:'Puzzles & board games',g:[
+  {n:'Maze Builder',v:[['','4cjsUxeJW6MftLSg2Z7xxi','maze']]},
+  {n:'Photo Slide Puzzle',v:[['','Uxow7Sb4E49HW6hp5D3WuJ','slide']]},
+  {n:'Tangram Cards',v:[['Tangram Cards Plus','KoxENMqCjQmExWwbitAV5P','tangram-plus'],['The original','PiZJD7VSqSeY6Jvt8pJ2xy','tangram']]},
+  {n:'Matchstick Puzzles',v:[['','MmwticaFERMFEuG1MpEeYN','matchstick']]},
+  {n:'Tin Ring Puzzle',v:[['','N8HzV81Qg8dXewtuW96MFY','tin-ring']]},
+  {n:'Mancala',v:[['','H83wZeKV21Ce2sSZV3rmcn','mancala']]},
+  {n:'Knight Checkers',v:[['','NpGfPHMceAcdsEtCUnmxXU','knight-checkers']]},
+  {n:'Graph Paper Games',v:[['','29P1GM4DZkda7rZJ8YW9jA','graph-paper']]},
+  {n:'Giggle Quiz',v:[['','8r4zQ7PBH1dai8tjqHUWi4','giggle-quiz']]}]},
+ {t:'Music makers',g:[
+  {n:'Sixteen Key Sampler',v:[['','FfW44e3YpEb2ovojdCbxYR','sampler']]},
+  {n:'Orbit',v:[['Orbit 2 (synth + drums)','3JyeNY2ZMMnd6TzeTyF7ya','orbit2'],['Orbit 1','4NTTGvq2w8o8WogPMRHUpr','orbit']]}]}
+];
+const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const scr=(img,tag)=>`<div class="scr"><img src="t/${img}.jpg" alt="" loading="lazy">${tag?`<span class="tag">${tag}</span>`:''}</div>`;
+const all=[];
+document.getElementById('shelf').innerHTML=shelves.map(s=>`<section><h2>${esc(s.t)}</h2><div class="grid">${s.g.map(g=>{
+  const i=all.push(g)-1,[,id,img]=g.v[0];
+  return g.v.length>1
+   ?`<button class="g" type="button" data-i="${i}">${scr(img,g.v.length+' versions')}<b>${esc(g.n)}</b></button>`
+   :`<a class="g" href="games/${img}.html">${scr(img)}<b>${esc(g.n)}</b></a>`;
+}).join('')}</div></section>`).join('');
+const dlg=document.getElementById('pick');
+document.getElementById('shelf').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-i]');if(!b)return;
+  const g=all[b.dataset.i];
+  document.getElementById('pt').textContent=g.n;
+  document.getElementById('pv').innerHTML=g.v.map(([l,id,img])=>`<a class="g" href="games/${img}.html">${scr(img)}<b>${esc(l)}</b></a>`).join('');
+  dlg.showModal();
+});
+document.getElementById('px').addEventListener('click',()=>dlg.close());
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+}
+</script>
+</body>
+</html>

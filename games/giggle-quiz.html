@@ -1,0 +1,352 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Giggle Quiz</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Sniglet:wght@400;800&display=swap">
+<style>
+/* Layout: one chunky "sticker" card on a dotted sky playmat; big stacked answer buttons with hard press-down shadows; a level ladder climbs from easy to tricky. */
+:root{
+  --sky:#DDF1FF; --dot:#BFE3FB; --ink:#1B2A4A; --paper:#FFFFFF;
+  --red:#FF6B5A; --yellow:#FFC93C; --green:#4CC38A; --blue:#3E8EF7; --muted:#8A97AD;
+  --logo:"Sniglet","Andika",system-ui,sans-serif;
+  --display:"Andika","Trebuchet MS",system-ui,sans-serif;
+  --body:"Andika","Trebuchet MS",system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{
+  background:var(--sky);
+  background-image:radial-gradient(var(--dot) 2.5px,transparent 2.6px);
+  background-size:26px 26px;
+  color:var(--ink); font-family:var(--body); font-size:18px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:16px 32px;
+  -webkit-tap-highlight-color:transparent;
+}
+.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2,.q{font-family:var(--display);font-weight:700;text-wrap:balance;margin:0}
+button{font-weight:700}
+button{font:inherit;color:var(--ink);cursor:pointer}
+button:focus-visible{outline:4px solid var(--blue);outline-offset:3px}
+svg{display:block}
+
+.sticker{background:var(--paper);border:4px solid var(--ink);border-radius:28px;box-shadow:6px 6px 0 var(--ink)}
+.chunky{border:4px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.chunky:active:not(:disabled){transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
+
+/* Top bar */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.stars{display:flex;gap:3px;flex-wrap:wrap;min-width:0}
+.star{width:24px;height:24px}
+.star path{fill:var(--paper);stroke:var(--muted);stroke-width:2;stroke-linejoin:round}
+.star.on path{fill:var(--yellow);stroke:var(--ink)}
+.star.on{animation:pop .4s}
+.iconbtn{background:var(--paper);width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center}
+.iconbtn[aria-pressed="false"]{opacity:.55}
+
+/* Start screen */
+.hero{padding:28px 22px;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center}
+.hero h1{font-family:var(--logo);font-size:clamp(46px,13vw,72px);font-weight:800;line-height:.95;letter-spacing:.5px}
+.hero h1 .g{color:var(--red)} .hero h1 .q2{color:var(--blue)}
+.hero p{margin:0;max-width:30ch;line-height:1.45}
+.ladder{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.big{background:var(--yellow);font-family:var(--display);font-size:30px;font-weight:800;padding:16px 36px}
+.toggle{display:flex;align-items:center;gap:10px;background:none;border:none;font-size:18px;padding:6px}
+.toggle .box{width:30px;height:30px;border:3px solid var(--ink);border-radius:9px;display:grid;place-items:center;font-weight:700;background:var(--paper)}
+.toggle[aria-pressed="true"] .box{background:var(--green)}
+.small{color:var(--muted);font-size:16px}
+
+/* Question */
+.card{padding:22px 20px;display:flex;flex-direction:column;gap:12px}
+.tags{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font-family:var(--display);font-size:15px;letter-spacing:1px;text-transform:uppercase;padding:4px 12px;border-radius:999px;border:3px solid var(--ink);background:var(--paper)}
+.chip.l1{background:var(--green)} .chip.l2{background:var(--yellow)} .chip.l3{background:var(--red);color:#fff}
+.chip.kind{background:var(--sky)}
+.qrow{display:flex;gap:12px;align-items:flex-start}
+.q{font-size:clamp(26px,7vw,33px);line-height:1.3;letter-spacing:.2px;flex:1;min-width:0}
+.say{background:var(--sky);width:56px;height:56px;flex:none;border-radius:18px;display:grid;place-items:center}
+
+.choices{display:flex;flex-direction:column;gap:14px}
+.choice{width:100%;padding:16px 20px;text-align:left;min-height:76px;font-family:var(--display);font-size:clamp(25px,6.6vw,31px);line-height:1.25;letter-spacing:.2px}
+.choice:nth-child(1){background:#FFE1DC} .choice:nth-child(2){background:#FFF1C7} .choice:nth-child(3){background:#D8F5E6}
+.choice.nope{background:#EEF1F6;color:var(--muted);border-color:var(--muted);box-shadow:0 2px 0 var(--muted);animation:wiggle .4s;text-decoration:line-through;text-decoration-thickness:3px}
+.choice.yes{background:var(--green);animation:pop .45s}
+.choice:disabled{cursor:default}
+
+.cluebtn{background:var(--paper);font-family:var(--display);font-size:22px;padding:12px 20px;width:100%}
+.bubble{background:#FFF7D6;border:3px dashed var(--ink);border-radius:20px;padding:14px 16px;font-size:21px;line-height:1.4}
+.bubble b{font-family:var(--display)}
+.factcard{background:#E3F7EE;border:3px solid var(--ink);border-radius:20px;padding:14px 16px;font-size:20px;line-height:1.45;display:flex;flex-direction:column;gap:6px}
+.factcard .yay{font-family:var(--display);font-size:28px;font-weight:800}
+.next{background:var(--blue);color:#fff;font-family:var(--display);font-size:28px;font-weight:800;padding:14px}
+
+/* Level-up banner */
+.levelup{text-align:center;font-family:var(--display);font-size:22px;padding:10px 14px;border:3px solid var(--ink);border-radius:18px;background:var(--yellow);animation:pop .45s}
+
+/* End */
+.end{padding:28px 20px;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center}
+.end h2{font-size:clamp(36px,10vw,52px);font-weight:800}
+.end .count{display:flex;align-items:center;gap:10px;font-family:var(--display);font-size:60px;font-weight:800;line-height:1}
+.end .count .star{width:58px;height:58px}
+.end p{margin:0;font-size:20px}
+
+.fall{position:fixed;top:-40px;width:16px;height:16px;pointer-events:none;z-index:20;border:2px solid var(--ink);animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes wiggle{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.fall{display:none}}
+</style>
+
+<div class="wrap" id="app"></div>
+
+<script>
+/* [level, kind, question, [RIGHT, wrong, wrong], clue, fun fact]  — first answer is always the right one */
+const BANK = [
+ // ---------- Easier ----------
+ [1,'animal','Which animal can fall asleep standing up?',['A horse','A snake','A worm'],'It says “neigh!”','Horses can lock their legs so they don’t tip over while they nap.'],
+ [1,'animal','Which animal can NOT jump, not even a little?',['An elephant','A kangaroo','A frog'],'It’s the biggest one, with a long trunk.','Grown-up elephants are too heavy to jump. They always keep one foot on the ground!'],
+ [1,'animal','What do cows drink?',['Water','Milk','Juice'],'Cows MAKE milk, but they drink what you drink when you’re thirsty.','A cow can drink about a whole bathtub of water in one day!'],
+ [1,'animal','What makes flamingos pink?',['The food they eat','Pink paint','A sunburn'],'They eat tiny pink critters from the water.','Baby flamingos are gray! They turn pink from their food.'],
+ [1,'animal','What color is a polar bear’s skin, under all that white fur?',['Black','White','Pink'],'It’s the color of the night sky.','Dark skin helps a polar bear soak up the sun’s warmth.'],
+ [1,'animal','How many hearts does an octopus have?',['Three','One','Two'],'It’s more than two!','An octopus has three hearts AND blue blood!'],
+ [1,'animal','Which animal sleeps hanging upside down?',['A bat','A cat','A duck'],'It flies around at night.','Bats are the only mammals that can really fly.'],
+ [1,'animal','How many bones are in a giraffe’s super long neck?',['Seven, the same as you','Seven hundred','Just one'],'You have this many bones in your neck too!','A giraffe has the same number of neck bones as you. Each one is just really, really long.'],
+ [1,'animal','What do bees use to make honey?',['Nectar from flowers','Rainwater','Tree leaves'],'It’s a sweet juice inside flowers.','Bees do a wiggle dance to tell their friends where the best flowers are!'],
+ [1,'animal','Which bird can turn its head almost all the way around?',['An owl','A duck','A chicken'],'It says “hoo hoo” at night.','Owls can’t move their eyes, so they turn their whole head to look around.'],
+ [1,'animal','Which animal makes poop shaped like little cubes?',['A wombat','A rabbit','A horse'],'It’s a chubby, furry animal from Australia.','Wombats really do make square poops, and they stack them on rocks!'],
+ [1,'animal','What does a camel keep inside its hump?',['Fat','Water','Sand'],'It’s like a snack the camel saves for later.','A camel’s hump is full of fat it can use for energy on long desert trips.'],
+ [1,'animal','Which animal has the strongest sense of smell?',['An elephant','A dog','A pig'],'It smells with a long trunk.','Elephants can smell water from far, far away.'],
+ [1,'animal','What is a baby kangaroo called?',['A joey','A kitten','A puppy'],'It rhymes with Zoey!','A new baby joey is about the size of a jellybean.'],
+ [1,'animal','Which animal can change its color?',['A chameleon','A cow','A rabbit'],'It’s a lizard with a super long, sticky tongue.','Chameleons change color to show how they feel, not just to hide.'],
+ [1,'animal','What does a snake use to smell?',['Its tongue','Its nose','Its tail'],'Watch it flick in and out!','Snakes flick their tongues to catch smells from the air.'],
+ [1,'animal','How does a butterfly taste its food?',['With its feet','With its wings','With its antennae'],'It tastes things just by landing on them.','Butterflies have taste buds on their feet!'],
+ [1,'animal','Which animal has front teeth that never stop growing?',['A rabbit','A dog','A cat'],'It loves carrots and has long ears.','Rabbits chew all day long to keep their teeth from getting too long.'],
+ [1,'space','What is the sun?',['A star','A planet','A giant lightbulb'],'It’s like the twinkly lights you see at night, but much closer.','The sun is a star, just like the ones you see at night. It looks bigger because it’s so close.'],
+ [1,'space','What is the moon made of?',['Rock','Cheese','Clouds'],'Astronauts walked on it and picked some up.','Astronauts brought real moon rocks back to Earth!'],
+ [1,'space','Which is bigger: the sun or the Earth?',['The sun','The Earth','They’re the same size'],'It only looks small because it’s so far away.','About a million Earths could fit inside the sun!'],
+ [1,'nature','What does a tadpole grow up to be?',['A frog','A fish','A turtle'],'It says “ribbit!”','Tadpoles start out with tails and no legs. The legs grow later!'],
+ [1,'animal','How do fish breathe underwater?',['With gills','With tiny snorkels','By holding their breath'],'They have special slits on the sides of their heads.','Gills pull the air a fish needs right out of the water.'],
+ [1,'animal','What is a spider web made of?',['Silk from the spider’s body','String','Glue'],'The spider makes it all by itself.','For its size, spider silk is stronger than steel!'],
+ [1,'animal','How many teeth does a snail have?',['Thousands','None','Two'],'It’s a LOT more than you!','A snail’s teeth are teeny tiny and line its tongue like a scratchy file.'],
+
+ // ---------- Medium ----------
+ [2,'animal','Which animal has fingerprints almost exactly like yours?',['A koala','A dog','A snake'],'It hugs trees in Australia.','Koala fingerprints look so much like ours that they could fool a detective!'],
+ [2,'animal','Which bird can fly backward?',['A hummingbird','A pigeon','An owl'],'It’s tiny and its wings hum.','Hummingbirds flap their wings so fast you can barely see them.'],
+ [2,'animal','How do dolphins sleep?',['With one eye open','Upside down','Standing on their tails'],'Half of a dolphin’s brain stays awake.','Dolphins rest half their brain at a time, so they can keep swimming and breathing.'],
+ [2,'animal','What is a group of fish called?',['A school','A class','A team'],'It’s the same name as the place where kids learn.','Fish swim in schools to stay safe from bigger fish.'],
+ [2,'animal','What is a group of lions called?',['A pride','A herd','A flock'],'It sounds like feeling proud.','In a lion pride, the girl lions do most of the hunting.'],
+ [2,'food','Which one of these is NOT a fruit?',['A carrot','A tomato','A pumpkin'],'It grows under the ground.','Tomatoes and pumpkins have seeds inside, so they count as fruits!'],
+ [2,'animal','Where is a shrimp’s heart?',['In its head','In its tail','In its legs'],'It’s at the very front of the shrimp.','A shrimp’s heart is inside its head!'],
+ [2,'animal','What is a baby goat called?',['A kid','A calf','A cub'],'It’s the same word grown-ups use for children!','Baby goats love to jump and climb, just like kids.'],
+ [2,'animal','Why does green stuff grow on a sloth’s fur?',['It moves so slowly','It paints itself','It rolls in the grass'],'Sloths are the slowest animals in the jungle.','Sloths move so slowly that tiny green plants called algae grow in their fur.'],
+ [2,'animal','Which animal sleeps with its eyes wide open?',['A fish','A cat','A bird'],'It lives underwater.','Most fish have no eyelids, so they can’t close their eyes!'],
+ [2,'nature','Which is faster: light or sound?',['Light','Sound','They tie'],'In a storm, you see lightning before you hear thunder.','Light is so fast, the flash of lightning gets to you before the boom.'],
+ [2,'space','What happens to astronauts’ height in space?',['They get a little taller','They get shorter','Nothing'],'Without gravity pulling down, their backs stretch out.','Astronauts can grow up to two inches taller in space, then shrink back on Earth.'],
+ [2,'animal','What do pandas eat almost all day long?',['Bamboo','Pizza','Fish'],'It’s a tall, green plant that looks like sticks.','Pandas can spend about half the day eating bamboo!'],
+ [2,'animal','How many legs does an insect have?',['Six','Eight','Four'],'Fewer than a spider.','Spiders aren’t insects. Ants, bees, and ladybugs are!'],
+ [2,'animal','Which animal is the fastest runner on land?',['A cheetah','A lion','A horse'],'It’s a big cat with black spots.','A cheetah can run as fast as a car on the freeway.'],
+ [2,'animal','Which bird lays the biggest eggs?',['An ostrich','A chicken','An eagle'],'It’s the biggest bird in the world, and it can’t fly.','One ostrich egg is as big as about two dozen chicken eggs!'],
+ [2,'animal','What do sea otters do so they don’t float away while they sleep?',['Hold hands','Snore loudly','Swim in circles'],'They do it with their friends.','Sea otters hold hands or wrap up in seaweed so they stay together while they nap.'],
+ [2,'animal','Which animal can’t walk backward?',['A kangaroo','A crab','A dog'],'It hops on big back feet and has a pouch.','Kangaroos can hop forward super fast, but they don’t walk backward.'],
+ [2,'space','Which planet is the biggest?',['Jupiter','Earth','Mars'],'Its name starts with J.','More than 1,000 Earths could fit inside Jupiter!'],
+ [2,'space','Which planet is the hottest?',['Venus','Mercury','Mars'],'It’s the second planet from the sun, and it’s covered in thick clouds.','Mercury is closer to the sun, but Venus’s thick clouds trap heat like a blanket.'],
+ [2,'animal','What can a sea star do if it loses an arm?',['Grow a new one','Borrow one','Nothing'],'It can fix itself!','Sea stars can grow back lost arms. And they aren’t really fish!'],
+ [2,'animal','A tiger has stripes on its fur. Where else does it have stripes?',['On its skin','On its tongue','On its teeth'],'Look underneath the fur.','If you shaved a tiger, you’d still see its stripes on its skin!'],
+ [2,'animal','What color is a giraffe’s tongue?',['Dark purple','Pink','Green'],'It’s a dark color, like a grape.','A giraffe’s dark tongue may help keep it from getting sunburned while it eats.'],
+ [2,'animal','What does a snake do when it gets too big for its skin?',['Wiggles out of it','Pops like a balloon','Stops growing'],'It leaves the old skin behind like an empty sock.','Snakes shed their old skin, and sometimes it comes off in one long piece!'],
+ [2,'animal','Which sea animal has no brain at all?',['A jellyfish','A shark','A whale'],'It’s wiggly and see-through.','Jellyfish have no brain, no heart, and no bones!'],
+
+ // ---------- Harder ----------
+ [3,'animal','Which animal has the biggest heart in the world?',['A blue whale','An elephant','A giraffe'],'It’s the biggest animal that ever lived.','A blue whale’s heart weighs about as much as a piano!'],
+ [3,'body','Who has more bones: a baby or a grown-up?',['A baby','A grown-up','They have the same'],'Some bones join together as you grow up.','Babies have about 300 bones. Some fuse together, so grown-ups have 206.'],
+ [3,'body','Where is the smallest bone in your body?',['Inside your ear','In your pinky toe','In your nose'],'It helps you hear.','Your tiniest bone is smaller than a grain of rice!'],
+ [3,'animal','What is a shark’s skeleton made of?',['The same bendy stuff as your ears','Hard bones like yours','Wood'],'Squish the top of your ear. Feel how bendy it is?','Sharks have no bones at all. Their skeletons are made of bendy cartilage.'],
+ [3,'animal','Which tiny animal can survive in outer space?',['A water bear','A goldfish','A hamster'],'It’s smaller than a grain of sand and looks like a chubby bear with eight legs.','Water bears are so tough they can live through freezing cold, boiling heat, and even space!'],
+ [3,'space','How long does sunlight take to get to Earth?',['About 8 minutes','One second','One whole day'],'About as long as it takes to brush your teeth a few times.','The light you see from the sun left it about eight minutes ago!'],
+ [3,'space','On which planet is one day longer than one year?',['Venus','Earth','Jupiter'],'It’s the hottest planet.','Venus spins so slowly that it goes around the sun before it finishes one spin.'],
+ [3,'nature','What are clouds made of?',['Tiny drops of water','Cotton','Smoke'],'When they get heavy, they fall as rain.','One fluffy cloud can weigh as much as a hundred elephants!'],
+ [3,'animal','Who can hold their breath longer: you or a sloth?',['A sloth','You','It’s a tie'],'Sloths are surprisingly good swimmers.','A sloth can hold its breath for about 40 minutes underwater!'],
+ [3,'animal','Which has more legs: an octopus or a spider?',['They have the same','The octopus','The spider'],'Count them! Octopus arms and spider legs.','An octopus and a spider both have eight!'],
+ [3,'food','Which food can stay good to eat for thousands of years?',['Honey','Bread','Bananas'],'Bees make it.','Honey found in ancient Egyptian tombs was still good to eat!'],
+ [3,'animal','What color is a zebra’s skin under its fur?',['Black','White','Striped'],'It’s the same as a polar bear’s.','Under all those stripes, a zebra’s skin is dark.'],
+ [3,'animal','What kind of food can cats NOT taste?',['Anything sweet','Fish','Chicken'],'Think of candy and cake.','Cats don’t have the taste buds for sweet things, so sugar tastes like nothing to them!'],
+ [3,'animal','How many parts does a cow’s stomach have?',['Four','One','Ten'],'More than three, fewer than five.','A cow chews its food, swallows it, and then brings it back up to chew again!'],
+ [3,'animal','What is a group of owls called?',['A parliament','A party','A pack'],'It’s a fancy word for a big meeting.','A parliament is a group that meets to make rules. Owls look wise, so they got the name!'],
+ [3,'space','Which planet spins on its side, like a rolling ball?',['Uranus','Earth','Mars'],'It’s a blue-green planet far from the sun.','Scientists think something huge bumped into Uranus long ago and tipped it over.'],
+ [3,'animal','Which animal can see colors that people can’t?',['A mantis shrimp','A dog','A cat'],'It’s a colorful creature that lives in the ocean.','Mantis shrimp have super eyes that see colors we can’t even imagine.'],
+ [3,'food','Which of these grows under the ground?',['Peanuts','Walnuts','Apples'],'You can make butter out of it for sandwiches.','Peanuts aren’t really nuts. They’re in the same family as peas and beans!'],
+ [3,'nature','Plants take in the air we breathe out. What do they give back?',['Fresh air for us to breathe','Honey','Rain'],'You need it to breathe.','Trees and plants make the oxygen that people and animals breathe.'],
+ [3,'nature','Why do leaves turn yellow and orange in the fall?',['The green fades and other colors show','Someone paints them','They catch a cold'],'Those colors were hiding under the green all along.','Leaves have yellow and orange inside all summer. The green just covers them up!'],
+ [3,'animal','Which animal can grow back its tail?',['A lizard','A dog','A cat'],'It’s small and scaly and likes sunny rocks.','Some lizards drop their tails to escape, then grow new ones!'],
+ [3,'nature','Which weighs more: a pound of rocks or a pound of feathers?',['They weigh the same','The rocks','The feathers'],'A pound is a pound, no matter what it’s made of.','You’d need a giant pile of feathers to make one pound!'],
+ [3,'animal','What is a baby owl called?',['An owlet','A puppy','A chick-a-hoo'],'Take the word owl and add “let” to the end.','Baby owls are fuzzy and fluffy, and they hatch from eggs.'],
+ [3,'body','Can you hum while holding your nose shut?',['No, try it!','Yes, easily','Only if you sing loud'],'Pinch your nose and give it a try!','When you hum, air has to come out your nose. Pinch it, and the hum stops!'],
+ [3,'body','Which part of your body never stops growing?',['Your hair and nails','Your eyes','Your teeth'],'You have to cut them every so often.','Your hair and fingernails keep growing your whole life.'],
+];
+
+const MIX = {1:3,2:4,3:3}, ROUND = 10;
+const KINDS = {animal:'Animals',space:'Space',body:'Your body',nature:'Nature',food:'Food'};
+let S = {voice:true, list:[], i:0, stars:0, solo:0, usedClue:false, wrong:0, done:false};
+try{ const v = localStorage.getItem('gq-voice'); if(v!==null) S.voice = v==='1'; }catch(e){}
+
+const app = document.getElementById('app');
+const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const esc = s => String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+
+const STAR = on => `<svg class="star${on?' on':''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>`;
+const SPEAKER = waves => `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/>${waves?'<path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/>':'<path d="M16 9.5l5 5M21 9.5l-5 5"/>'}</svg>`;
+
+/* build a round of 10 that climbs from easy to hard: 3 easy, 4 medium, 3 hard */
+function makeRound(){
+  const out=[];
+  [1,2,3].forEach(l=>{
+    shuffle(BANK.filter(b=>b[0]===l)).slice(0,MIX[l]).forEach(b=>{
+      out.push({level:b[0],kind:b[1],q:b[2],c:b[3],clue:b[4],fact:b[5],order:shuffle([0,1,2])});
+    });
+  });
+  return out;
+}
+
+/* sound */
+let ctx;
+function tone(freqs,dur=.12,type='triangle'){
+  try{
+    ctx = ctx || new (window.AudioContext||window.webkitAudioContext)();
+    freqs.forEach((f,n)=>{
+      const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+n*dur;
+      o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+dur*1.6);
+      o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+dur*1.7);
+    });
+  }catch(e){}
+}
+const yay = ()=>tone([523,659,784,1047],.11);
+const boop = ()=>tone([330,262],.14,'sine');
+
+/* voice */
+function speak(text){ try{ const s=window.speechSynthesis; s.cancel(); const u=new SpeechSynthesisUtterance(text); u.rate=.92; u.pitch=1.15; s.speak(u);}catch(e){} }
+function say(text){ if(S.voice) speak(text); }
+const hush = ()=>{ try{speechSynthesis.cancel()}catch(e){} };
+const saveVoice = ()=>{ try{localStorage.setItem('gq-voice',S.voice?'1':'0')}catch(e){} };
+
+function voiceBtn(){ return `<button class="iconbtn chunky" id="voice" aria-pressed="${S.voice}" aria-label="Read out loud">${SPEAKER(S.voice)}</button>`; }
+function bindVoice(){
+  const b=document.getElementById('voice'); if(!b) return;
+  b.onclick=()=>{S.voice=!S.voice; saveVoice(); if(!S.voice)hush(); b.setAttribute('aria-pressed',S.voice); b.innerHTML=SPEAKER(S.voice);};
+}
+function starRow(){ let h=''; for(let n=0;n<ROUND;n++) h+=STAR(n<S.stars); return h; }
+
+function start(){
+  hush();
+  app.innerHTML = `
+  <div class="sticker hero">
+    <h1><span class="g">Giggle</span><br><span class="q2">Quiz</span></h1>
+    <p>Silly, surprising facts about animals, space, and your body. Pick an answer, and ask for a clue if you get stuck!</p>
+    <button class="big chunky" id="go">Let’s play!</button>
+    <button class="toggle" id="rt" aria-pressed="${S.voice}"><span class="box">${S.voice?'✓':''}</span>Read the questions out loud</button>
+    <p class="small">${ROUND} questions a round, getting trickier as you go</p>
+  </div>`;
+  const rt=document.getElementById('rt');
+  rt.onclick=()=>{S.voice=!S.voice;saveVoice();rt.setAttribute('aria-pressed',S.voice);rt.querySelector('.box').textContent=S.voice?'✓':'';};
+  document.getElementById('go').onclick=newRound;
+}
+
+function newRound(){ tone([660],.08); S.list=makeRound(); S.i=0; S.stars=0; S.solo=0; ask(); }
+
+function readQ(Q,force){
+  const opts=Q.order.map(n=>Q.c[n]);
+  const t=`${Q.q} Is it ${opts[0]}? ${opts[1]}? Or ${opts[2]}?`;
+  force ? speak(t) : say(t);
+}
+
+function ask(){
+  const Q=S.list[S.i]; S.usedClue=false; S.wrong=0; S.done=false;
+
+  app.innerHTML=`
+  <div class="top"><div class="stars" aria-label="${S.stars} stars">${starRow()}</div>${voiceBtn()}</div>
+  <div class="sticker card">
+    <div class="tags"><span class="chip kind">${KINDS[Q.kind]} · ${S.i+1} of ${ROUND}</span></div>
+    <div class="qrow"><h2 class="q">${esc(Q.q)}</h2><button class="say chunky" id="again" aria-label="Read it again">${SPEAKER(true)}</button></div>
+  </div>
+  <div class="choices" id="ch">${Q.order.map(n=>`<button class="choice chunky" data-n="${n}" id="c${n}">${esc(Q.c[n])}</button>`).join('')}</div>
+  <div id="extra" style="display:flex;flex-direction:column;gap:14px">
+    <button class="cluebtn chunky" id="clue">Give me a clue</button>
+  </div>`;
+  bindVoice();
+  document.getElementById('again').onclick=()=>readQ(Q,true);
+  document.getElementById('clue').onclick=showClue;
+  app.querySelectorAll('.choice').forEach(b=>b.onclick=()=>pick(+b.dataset.n,b));
+  window.scrollTo({top:0});
+  readQ(Q);
+}
+
+function showClue(){
+  const Q=S.list[S.i]; if(S.done) return;
+  S.usedClue=true;
+  const ex=document.getElementById('extra');
+  const cb=document.getElementById('clue'); if(cb) cb.remove();
+  if(!document.getElementById('bub')) ex.insertAdjacentHTML('afterbegin',`<div class="bubble" id="bub"><b>Clue:</b> ${esc(Q.clue)}</div>`);
+  tone([880,988],.09,'sine');
+  say('Here’s a clue. '+Q.clue);
+}
+
+function pick(n,btn){
+  const Q=S.list[S.i]; if(S.done||btn.disabled) return;
+  if(n!==0){
+    S.wrong++; btn.classList.add('nope'); btn.disabled=true; boop();
+    say(S.wrong===1 && !S.usedClue ? 'Hmm, not that one. Try again! You can ask for a clue.' : 'Not that one. Try again!');
+    return;
+  }
+  S.done=true; S.stars++; if(!S.usedClue && S.wrong===0) S.solo++;
+  btn.classList.add('yes'); app.querySelectorAll('.choice').forEach(b=>b.disabled=true);
+  yay(); rain();
+  const cheers=['You got it!','Yes! Great job!','Woo-hoo!','Super smart!','Hooray!'];
+  const cheer=cheers[Math.floor(Math.random()*cheers.length)];
+  const last=S.i===ROUND-1;
+  document.getElementById('extra').innerHTML=`
+    <div class="factcard"><span class="yay">${cheer}</span><span>${esc(Q.fact)}</span></div>
+    <button class="next chunky" id="next">${last?'See my stars!':'Next question'}</button>`;
+  document.querySelector('.stars').innerHTML=starRow();
+  say(`${cheer} It’s ${Q.c[0]}. ${Q.fact}`);
+  const nx=document.getElementById('next');
+  nx.onclick=()=>{ tone([660],.08); if(last) finish(); else { S.i++; ask(); } };
+  setTimeout(()=>nx.scrollIntoView({behavior:'smooth',block:'nearest'}),250);
+}
+
+function finish(){
+  rain(40);
+  app.innerHTML=`
+  <div class="top"><div class="stars">${starRow()}</div>${voiceBtn()}</div>
+  <div class="sticker end">
+    <h2>You did it!</h2>
+    <div class="count">${STAR(true)} ${S.stars}</div>
+    <p>You solved all the way up to the hardest ones!<br>${S.solo} answered with no clues and no do-overs.</p>
+    <button class="big chunky" id="again">Play again</button>
+    <button class="toggle" id="home" style="justify-content:center">Back to the start</button>
+  </div>`;
+  bindVoice();
+  say(`You did it! You got ${S.stars} stars! Want to play again?`);
+  document.getElementById('again').onclick=newRound;
+  document.getElementById('home').onclick=start;
+  yay();
+}
+
+function rain(count=18){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cols=['var(--red)','var(--yellow)','var(--green)','var(--blue)'];
+  for(let i=0;i<count;i++){
+    const s=document.createElement('span'); s.className='fall';
+    s.style.background=cols[i%cols.length];
+    s.style.borderRadius=i%2?'50%':'4px';
+    s.style.left=Math.random()*96+'vw';
+    s.style.animationDuration=(1.4+Math.random()*1.4)+'s';
+    s.style.animationDelay=(Math.random()*.4)+'s';
+    document.body.appendChild(s); setTimeout(()=>s.remove(),3400);
+  }
+}
+
+start();
+</script>
+
+</body></html>
