@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Monoton&family=Bungee&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Neonderthaw&family=Mr+Dafoe&family=Bungee&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#12002b;--panel:#1d0743;--pink:#ff2bd6;--cyan:#00f0ff;--yel:#fff23a;--lime:#7dff3a;--orng:#ff8a1f;--ink:#fff}
 *{box-sizing:border-box;min-width:0}
@@ -21,22 +21,21 @@ h1,h2{margin:0;line-height:1.1}
 </head>
 <body>
 <style>
-header{padding:34px 16px 70px;text-align:center}
-.sign{position:relative;display:inline-block;border-radius:30px;padding:5px;max-width:100%;-webkit-box-reflect:below 10px linear-gradient(transparent 65%,rgba(255,255,255,.16))}
-.ring{position:absolute;inset:0;border-radius:30px;overflow:hidden}
-.ring::before{content:"";position:absolute;left:50%;top:50%;width:160%;aspect-ratio:1;background:conic-gradient(from 0deg,transparent 0 30%,#ff2bd6 38%,#fff 41%,#00f0ff 45%,transparent 52% 78%,#fff23a 84%,#fff 86%,#7dff3a 89%,transparent 95%);transform:translate(-50%,-50%);animation:spin 4.5s linear infinite}
-.ring.soft{filter:blur(18px);opacity:.9}
-@keyframes spin{to{transform:translate(-50%,-50%) rotate(1turn)}}
-.panel{position:relative;border-radius:26px;padding:20px clamp(16px,5vw,40px) 26px;background:radial-gradient(130% 90% at 50% 0%,#3b0f78,#14002f 62%,#0b001c);box-shadow:inset 0 2px 1px rgba(255,255,255,.35),inset 0 -14px 34px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.08)}
-.panel::after{content:"";position:absolute;left:5px;right:5px;top:5px;height:48%;border-radius:22px 22px 50% 50%/22px 22px 26px 26px;background:linear-gradient(rgba(255,255,255,.26),rgba(255,255,255,.04));pointer-events:none}
-header h1{font:clamp(48px,14vw,116px)/1 Monoton,Bungee,sans-serif;letter-spacing:4px;white-space:nowrap;animation:buzz 6s infinite}
-header h1 b,header h1 span{font-weight:400;color:transparent;-webkit-background-clip:text;background-clip:text;background-size:250% 100%;animation:sheen 3.5s ease-in-out infinite}
-header h1 b{background-image:linear-gradient(100deg,#ffc4f2 35%,#fff 48%,#ffe6fb 52%,#ffc4f2 65%);filter:drop-shadow(0 0 4px #ff2bd6) drop-shadow(0 0 14px #ff2bd6) drop-shadow(0 0 34px #b300ff)}
-header h1 span{background-image:linear-gradient(100deg,#bff9ff 35%,#fff 48%,#e6fdff 52%,#bff9ff 65%);filter:drop-shadow(0 0 4px #00f0ff) drop-shadow(0 0 14px #00f0ff) drop-shadow(0 0 34px #0077ff);animation-delay:.35s}
-@keyframes sheen{0%{background-position:120% 0}60%,100%{background-position:-120% 0}}
+header{padding:34px 16px 64px;text-align:center}
+.sign{position:relative;display:inline-block;max-width:100%;padding:22px;border-radius:34px;background:linear-gradient(160deg,#ff4fd8,#8a1fff 45%,#1b7bff);box-shadow:0 0 0 3px #12002b,0 0 30px rgba(255,43,214,.45),0 14px 40px rgba(0,0,0,.6);-webkit-box-reflect:below 10px linear-gradient(transparent 70%,rgba(255,255,255,.14))}
+.sign::before{content:"";position:absolute;inset:3px;border-radius:31px;background:linear-gradient(rgba(255,255,255,.35),transparent 40%);pointer-events:none}
+.bulbs{position:absolute;inset:0;pointer-events:none}
+.bulbs i{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 18%,#ffe9a8 30%,#a86a14 75%);box-shadow:0 0 2px #000 inset;animation:chase .9s steps(1) infinite}
+.bulbs i:nth-child(3n+2){animation-delay:-.3s}.bulbs i:nth-child(3n){animation-delay:-.6s}
+@keyframes chase{0%{background:radial-gradient(circle at 35% 30%,#fff 0 25%,#fff6c8 45%,#ffc23a 80%);box-shadow:0 0 6px #fff1a0,0 0 16px #ffc23a,0 0 28px rgba(255,180,40,.7)}33%,100%{background:radial-gradient(circle at 35% 30%,#ffe9b0 0 12%,#7a4a10 55%,#3a2208 90%);box-shadow:0 0 1px #000 inset}}
+.panel{position:relative;border-radius:22px;padding:6px clamp(18px,5vw,46px) 18px;background:radial-gradient(130% 100% at 50% 0%,#2d0b5e,#10002a 60%,#07001a);box-shadow:inset 0 3px 2px rgba(255,255,255,.2),inset 0 -14px 30px rgba(0,0,0,.7)}
+.panel::after{content:"";position:absolute;left:4px;right:4px;top:4px;height:45%;border-radius:18px 18px 50% 50%/18px 18px 24px 24px;background:linear-gradient(rgba(255,255,255,.18),rgba(255,255,255,0));pointer-events:none}
+header h1{position:relative;font:400 clamp(56px,16vw,160px)/1.15 Neonderthaw,"Mr Dafoe",cursive;white-space:nowrap;color:#fff2fd;text-shadow:0 0 2px #fff,0 0 8px #ff4fd8,0 0 18px #ff2bd6,0 0 36px #ff2bd6,0 0 70px #b300ff;animation:buzz 6s infinite}
+header h1 span{color:#effeff;text-shadow:0 0 2px #fff,0 0 8px #4ff6ff,0 0 18px #00f0ff,0 0 36px #00c8ff,0 0 70px #0060ff}
+header svg{display:block;width:78%;height:auto;margin:-14px auto 0;overflow:visible;filter:drop-shadow(0 0 4px #fff23a) drop-shadow(0 0 12px #ffb300)}
 @keyframes buzz{0%,93%,100%{opacity:1}94%{opacity:.6}95%{opacity:1}97%{opacity:.75}98%{opacity:1}}
 </style>
-<header><div class="sign"><div class="ring soft"></div><div class="ring"></div><div class="panel"><h1><b>AI-</b><span>CADE</span></h1></div></div></header>
+<header><div class="sign" id="sign"><div class="bulbs" id="bulbs"></div><div class="panel"><h1>Ai-<span>Cade</span></h1><svg viewBox="0 0 400 30" aria-hidden="true"><path d="M8 22 C120 2 260 30 392 8" fill="none" stroke="#fff8c8" stroke-width="4" stroke-linecap="round"/></svg></div></div></header>
 
 <style>
 main{max-width:1240px;margin:0 auto;padding:6px 16px 30px}
@@ -119,6 +118,17 @@ document.getElementById('shelf').addEventListener('click',e=>{
 });
 document.getElementById('px').addEventListener('click',()=>dlg.close());
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+}
+</script>
+<script>
+{
+const sg=document.getElementById('sign'),bl=document.getElementById('bulbs');
+const lay=()=>{const w=sg.offsetWidth,h=sg.offsetHeight,m=11,r=26,gap=26;
+ const W=w-2*m,H=h-2*m,per=2*(W+H)-8*r+2*Math.PI*r,n=Math.max(12,Math.round(per/gap)),pts=[];
+ const seg=[[W-2*r,(t)=>[m+r+t,m]],[Math.PI*r/2,(t)=>{const a=-Math.PI/2+t/r;return[w-m-r+r*Math.cos(a),m+r+r*Math.sin(a)]}],[H-2*r,(t)=>[w-m,m+r+t]],[Math.PI*r/2,(t)=>{const a=t/r;return[w-m-r+r*Math.cos(a),h-m-r+r*Math.sin(a)]}],[W-2*r,(t)=>[w-m-r-t,h-m]],[Math.PI*r/2,(t)=>{const a=Math.PI/2+t/r;return[m+r+r*Math.cos(a),h-m-r+r*Math.sin(a)]}],[H-2*r,(t)=>[m,h-m-r-t]],[Math.PI*r/2,(t)=>{const a=Math.PI+t/r;return[m+r+r*Math.cos(a),m+r+r*Math.sin(a)]}]];
+ for(let k=0;k<n;k++){let d=k*per/n;for(const[L,f]of seg){if(d<=L){pts.push(f(d));break}d-=L}}
+ bl.innerHTML=pts.map(([x,y])=>`<i style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px"></i>`).join('')};
+const ro=new ResizeObserver(lay);ro.observe(sg);document.fonts?.ready.then(lay);
 }
 </script>
 </body>
