@@ -292,7 +292,7 @@ const sound=t=>t.c?strum(t.c):pluck(open()[t.s]+t.f);
 function click(when,hi){const a=ac(),o=a.createOscillator(),v=a.createGain();o.frequency.value=hi?1500:1000;v.gain.setValueAtTime(.25,a.currentTime+when);v.gain.exponentialRampToValueAtTime(.001,a.currentTime+when+.05);o.connect(v).connect(a.destination);o.start(a.currentTime+when);o.stop(a.currentTime+when+.06)}
 
 /* ---------- listening ---------- */
-const mic={state:'off',stream:null,loop:0};let handler=null,floor=.004,hist=[],lastOn=0,fileSrc=null;
+const mic={state:'off',stream:null,loop:0,busy:false,tries:0,stuck:0,zero:0};let handler=null,floor=.004,hist=[],lastOn=0,fileSrc=null;
 function analyse(b,sr,t){
   let e=0;const L=b.length;for(let i=L-1024;i<L;i++)e+=b[i]*b[i];const rms=Math.sqrt(e/1024);
   floor=Math.min(Math.max(floor*1.0015,.0004),Math.max(rms,.0004));
@@ -309,24 +309,49 @@ function pump(b,sr){
   document.querySelectorAll('[data-meter]').forEach(m=>m.style.width=w+'%');
   handler?.(f);
 }
+async function openMic(){
+  const a=ac(),st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  closeMic();mic.stream=st;mic.src=a.createMediaStreamSource(st);mic.an=a.createAnalyser();mic.an.fftSize=16384;mic.src.connect(mic.an);
+  floor=.004;hist=[];mic.stuck=mic.zero=0;
+}
+function closeMic(){mic.stream?.getTracks().forEach(t=>t.stop());mic.src?.disconnect();mic.stream=mic.src=mic.an=null}
 async function listen(){
   if(mic.state==='on')return stopMic();
-  const a=ac();stopAll();
-  try{
-    mic.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-    const src=a.createMediaStreamSource(mic.stream),an=a.createAnalyser();an.fftSize=16384;src.connect(an);mic.src=src;
-    const b=new Float32Array(16384);floor=.004;hist=[];mic.state='on';
-    mic.loop=setInterval(()=>{an.getFloatTimeDomainData(b);pump(b,a.sampleRate)},45);
-    mic.stream.getTracks()[0].onended=stopMic;
-  }catch(e){mic.state=e&&e.name==='NotFoundError'?'none':'denied'}
-  micUI();
+  if(mic.busy)return;
+  ac();stopAll();mic.busy=true;
+  try{await openMic();mic.state='on';mic.tries=0;mic.zeroTried=false;clearInterval(mic.loop);mic.loop=setInterval(tickMic,45)}
+  catch(e){mic.state=e&&e.name==='NotFoundError'?'none':'denied'}
+  mic.busy=false;micUI();
 }
-function stopMic(){clearInterval(mic.loop);mic.stream?.getTracks().forEach(t=>t.stop());mic.src?.disconnect();mic.stream=null;mic.state='off';micUI()}
+// The phone can cut the microphone while the page still thinks it is on, so watch for that and reconnect.
+const micB=new Float32Array(16384);
+const cut=()=>{const t=mic.stream?.getAudioTracks()[0];return !t||t.readyState!=='live'||t.muted||AC.state!=='running'};
+function tickMic(){
+  if(mic.busy||!mic.an)return;
+  const now=AC.currentTime,frozen=now===mic.last;mic.last=now;
+  mic.an.getFloatTimeDomainData(micB);
+  let silent=true;for(let i=15360;i<16384;i++)if(micB[i]!==0){silent=false;break}
+  mic.stuck=frozen||cut()?mic.stuck+1:0;mic.zero=silent?mic.zero+1:0;
+  if(!silent&&!mic.stuck){mic.tries=0;mic.zeroTried=false}
+  if(mic.stuck>12)return heal();
+  if(mic.zero>55&&!mic.zeroTried){mic.zeroTried=true;return heal()}
+  if(!mic.stuck)pump(micB,AC.sampleRate);
+}
+async function heal(){
+  if(mic.busy||mic.state!=='on')return;
+  if(++mic.tries>3){stopMic();mic.state='lost';return micUI()}
+  mic.busy=true;
+  try{if(AC.state!=='running')await Promise.race([AC.resume(),new Promise(r=>setTimeout(r,600))]);await openMic();if(mic.state!=='on')closeMic()}
+  catch{mic.busy=false;if(mic.state==='on'){stopMic();mic.state='lost';micUI()}return}
+  mic.busy=false;
+}
+function checkMic(){if(mic.state==='on'){if(AC.state!=='running')AC.resume();if(cut())heal()}}
+function stopMic(){clearInterval(mic.loop);closeMic();mic.state='off';micUI()}
 function micUI(){
   document.querySelectorAll('[data-listen]').forEach(b=>{b.textContent=mic.state==='on'?'Stop listening':'Start listening'});
   document.querySelectorAll('[data-meter]').forEach(m=>m.style.width=0);
-  const bad=mic.state==='denied'||mic.state==='none';
-  document.querySelectorAll('[data-notice]').forEach(n=>{n.innerHTML=!bad?'':`<div class="notice" style="text-align:left"><p><b>${mic.state==='none'?'No microphone was found.':'I can’t hear you yet.'}</b></p><p>${mic.state==='none'?'Connect one, then tap Start listening again.':'The microphone is blocked for this page. Reload the page, tap Start listening and choose Allow. If it doesn’t ask, turn the microphone on for this site in your browser’s settings.'}</p><p>Or record yourself playing and I’ll check the recording.</p><label class="file">Check a recording<input type="file" accept="audio/*,video/*" aria-label="Check a recording"></label><p class="small" data-fmsg style="margin:8px 0 0"></p></div>`});
+  const bad=mic.state==='denied'||mic.state==='none',lost=mic.state==='lost';
+  document.querySelectorAll('[data-notice]').forEach(n=>{n.innerHTML=lost?'<div class="notice"><p style="margin:0"><b>The microphone was cut off.</b> Tap Start listening to turn it back on.</p></div>':!bad?'':`<div class="notice" style="text-align:left"><p><b>${mic.state==='none'?'No microphone was found.':'I can’t hear you yet.'}</b></p><p>${mic.state==='none'?'Connect one, then tap Start listening again.':'The microphone is blocked for this page. Reload the page, tap Start listening and choose Allow. If it doesn’t ask, turn the microphone on for this site in your browser’s settings.'}</p><p>Or record yourself playing and I’ll check the recording.</p><label class="file">Check a recording<input type="file" accept="audio/*,video/*" aria-label="Check a recording"></label><p class="small" data-fmsg style="margin:8px 0 0"></p></div>`});
 }
 document.addEventListener('change',async e=>{
   if(e.target.type!=='file'||!e.target.files[0])return;
@@ -405,7 +430,7 @@ function vLearn(){
 }
 $('v-learn').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.to){if(b.dataset.to==='songs')markDone(S.lesson);location.hash=b.dataset.to}
+  if(b.dataset.to){if(b.dataset.to==='songs')markDone(S.lesson);goTo(b.dataset.to)}
   else if('next' in b.dataset||b.dataset.l!=null){if('next' in b.dataset){if(!LESSONS[S.lesson].seq)markDone(S.lesson);S.lesson++}else S.lesson=+b.dataset.l;save();go();scrollTo(0,0)}
 });
 const PATS=[['All downs','D-D-D-D-'],['Down, down-up','D-DUD-DU'],['Island strum','D-DU-UDU']];
@@ -509,14 +534,18 @@ $('a4').oninput=e=>{S.a4=+e.target.value;$('a4v').textContent=S.a4;tuned.clear()
 /* ---------- routing ---------- */
 const V={learn:vLearn,chords:vChords,songs:vSongs,tuner:vTuner};
 document.addEventListener('click',e=>{if(e.target.closest('[data-listen]'))listen()});
+// Never change location.hash here: iPhone Safari cuts the microphone off when a page's address changes.
 function go(){
-  stopAll();handler=null;let v=location.hash.slice(1);if(!V[v])v=S.view&&V[S.view]&&!location.hash?S.view:'learn';S.view=v;save();
+  stopAll();handler=null;const v=V[S.view]?S.view:'learn';S.view=v;save();
   for(const k in V){$('v-'+k).hidden=k!==v}
   document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   V[v]();
 }
-addEventListener('hashchange',()=>{go();scrollTo(0,0)});
-go();
+const goTo=v=>{S.view=v;go();scrollTo(0,0);checkMic()};
+const fromHash=()=>{const v=location.hash.slice(1);if(V[v])S.view=v};
+document.querySelector('nav').addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();goTo(a.hash.slice(1))}});
+addEventListener('hashchange',()=>{fromHash();goTo(S.view)});
+fromHash();go();
 }
 </script>
 </body>
