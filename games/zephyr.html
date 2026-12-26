@@ -48,7 +48,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer}
 .key{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--mist);color:var(--mist);border-radius:6px;padding:2px 8px}
 .go{align-self:flex-start;margin-top:6px;font:inherit;font-weight:800;font-size:18px;color:var(--ink);background:var(--brass);border:0;border-radius:999px;padding:10px 24px;cursor:pointer}
 .go:hover{background:var(--sail)}
+/* On a phone held sideways, tighten the story pages so the button stays in view */
+@media (max-height:460px){.page{padding:14px 20px;gap:6px;max-width:560px}.page h2{font-size:28px}#cb p{font-size:15px;line-height:1.35}.go{padding:9px 22px;font-size:17px;margin-top:2px}}
 @media (max-width:520px){#hint{max-width:calc(100% - 32px);bottom:86px}}
+/* On a phone held upright the stage is too short for the story pages, so they use the whole screen */
+@media (max-width:520px) and (orientation:portrait){#card{position:fixed;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}}
 </style>
 
 <div id="wrap"><div id="stage">
