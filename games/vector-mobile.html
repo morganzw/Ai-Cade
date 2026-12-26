@@ -61,7 +61,8 @@
   .shake{animation:shake .3s linear both}
   @keyframes shake{20%{transform:translate(-4px,3px)}40%{transform:translate(4px,-3px)}60%{transform:translate(-3px,-2px)}80%{transform:translate(3px,3px)}}
 
-  .ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px;z-index:10;overflow-y:auto}
+  .ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:calc(var(--st) + 62px) 16px 16px;z-index:10;overflow-y:auto}
+  @media (orientation:landscape){.ov{padding:16px calc(var(--sr) + 64px) 16px calc(var(--sl) + 64px)}}
   .hidden{display:none!important}
   .panel{background:var(--bg);border:1px solid var(--red);box-shadow:0 0 30px color-mix(in srgb,var(--red) 25%,transparent),inset 0 0 0 4px var(--bg),inset 0 0 0 5px var(--dred);padding:clamp(18px,3vw,34px);max-width:640px;width:100%;text-align:center;margin:auto}
   .logo{font-family:'Orbitron',sans-serif;font-weight:900;font-size:clamp(38px,8vw,84px);line-height:1;letter-spacing:.08em;color:transparent;-webkit-text-stroke:2px var(--yel);text-shadow:0 0 18px color-mix(in srgb,var(--yel) 45%,transparent)}
@@ -1851,6 +1852,8 @@ class Game {
   show(id) {
     ['title', 'pause', 'over'].forEach(o => document.getElementById(o).classList.toggle('hidden', o !== id));
     document.getElementById('hud').style.display = id === 'title' ? 'none' : 'block';
+    // The shared Home button (home.js) shows on the menus only, so it stays off the dials during a run
+    document.documentElement.style.setProperty('--home-display', id ? 'block' : 'none');
     document.getElementById('hudBtns').style.display = id ? 'none' : 'flex';
     document.getElementById('touch').style.display = (!id && this.isTouch) ? 'block' : 'none';
     if (id) { this.touch = {}; this.steerTouch = 0; document.querySelectorAll('.tbtn').forEach(b => b.classList.remove('on')); }
@@ -2387,5 +2390,6 @@ Object.assign(Game.prototype, {
 
 window.addEventListener('DOMContentLoaded', () => { window.game = new Game(); });
 </script>
+<script src="../home.js"></script>
 </body>
 </html>

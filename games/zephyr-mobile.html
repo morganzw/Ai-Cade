@@ -16,7 +16,7 @@ body{background:var(--ink);color:var(--sail);font-family:var(--body);overflow:hi
 #wrap{position:fixed;inset:0;background:var(--ink)}
 #stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--night)}
 canvas{display:block;flex:none;touch-action:none;cursor:pointer}
-#hud{position:absolute;inset:0 0 auto 0;display:flex;flex-wrap:wrap;row-gap:6px;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 8px) calc(env(safe-area-inset-right,0px) + 14px) 8px calc(env(safe-area-inset-left,0px) + 14px);pointer-events:none}
+#hud{position:absolute;inset:0 0 auto 0;display:flex;flex-wrap:wrap;row-gap:6px;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 8px) calc(env(safe-area-inset-right,0px) + 14px) 8px calc(env(safe-area-inset-left,0px) + 64px);pointer-events:none}
 #chap{font-family:var(--display);font-size:clamp(14px,2.2vw,20px);letter-spacing:.03em;text-shadow:0 2px 6px rgba(0,0,0,.7);white-space:nowrap}
 #prog{order:3;flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:700;color:var(--sail);text-shadow:0 1px 4px rgba(0,0,0,.8)}
 .dots{display:flex;gap:6px}
@@ -567,4 +567,5 @@ title();requestAnimationFrame(loop);
 })();
 </script>
 
+<script src="../home.js"></script>
 </body></html>

@@ -20,6 +20,8 @@
   color-scheme:dark;
 }
 [hidden]{display:none!important}
+/* The shared Home button (home.js) sits below the candy counter */
+:root{--home-top:68px;--home-left:16px}
 html,body{height:100%;margin:0;background:var(--night);color:var(--ink);overflow:hidden}
 body{font-family:var(--body);padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #app{position:fixed;inset:0;touch-action:none;background:var(--night)}
@@ -1178,4 +1180,5 @@ requestAnimationFrame(frame);
 })();
 </script>
 
+<script src="../home.js"></script>
 </body></html>
