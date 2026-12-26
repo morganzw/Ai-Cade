@@ -67,7 +67,8 @@
   .half .out .o2{font-size:clamp(13px,1.4vw,18px);letter-spacing:.2em;color:var(--yel)}
   #msg{top:44%;left:50%;transform:translate(-50%,-50%);font-family:'Orbitron',sans-serif;font-weight:900;font-size:clamp(30px,6vw,80px);color:var(--yel);text-shadow:0 0 18px var(--yel);opacity:0;transition:opacity .15s;letter-spacing:.08em;background:#000;padding:4px 24px;border:1px solid var(--red)}
 
-  .ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px;z-index:10;overflow-y:auto}
+  .ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:62px 16px 16px;z-index:10;overflow-y:auto}
+  @media (orientation:landscape){.ov{padding:16px 64px}}
   .hidden{display:none!important}
   .panel{background:var(--bg);border:1px solid var(--red);box-shadow:0 0 30px color-mix(in srgb,var(--red) 25%,transparent),inset 0 0 0 4px var(--bg),inset 0 0 0 5px var(--dred);padding:clamp(18px,3vw,34px);max-width:680px;width:100%;text-align:center;margin:auto}
   .logo{font-family:'Orbitron',sans-serif;font-weight:900;font-size:clamp(38px,8vw,84px);line-height:1;letter-spacing:.08em;color:transparent;-webkit-text-stroke:2px var(--yel);text-shadow:0 0 18px color-mix(in srgb,var(--yel) 45%,transparent)}
@@ -102,7 +103,8 @@
   #touch .grp{display:flex;gap:6px;pointer-events:auto}
   #touch button{font-family:'Share Tech Mono',monospace;width:58px;height:58px;background:rgba(0,0,0,.5);border:1px solid;font-size:11px;touch-action:none}
   #touch .g0 button{color:var(--blue);border-color:var(--blue)} #touch .g1 button{color:var(--grn);border-color:var(--grn)}
-  @media (hover:none) and (pointer:coarse){ #touch{display:flex} .half .tach{top:calc(38% - var(--pw) * .419)} }
+  #touchPause{position:absolute;left:10px;bottom:82px;width:44px;height:44px;display:none;z-index:5;font-family:'Share Tech Mono',monospace;font-size:14px;color:var(--red);background:rgba(0,0,0,.5);border:1px solid;touch-action:manipulation}
+  @media (hover:none) and (pointer:coarse){ #touchPause{display:block} #touch{display:flex} .half .tach{top:calc(38% - var(--pw) * .419)} }
 
   /* ---- instruments: segmented clock + LED tachometers ---- */
   .clock{position:absolute;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px clamp(14px,2vw,26px) 7px;pointer-events:none;
@@ -196,6 +198,7 @@
     <div class="t" id="msg"></div>
   </div>
 
+  <button id="touchPause" type="button" aria-label="Pause">II</button>
   <div id="touch">
     <div class="grp g0"><button data-p="0" data-k="l">&#9664;</button><button data-p="0" data-k="r">&#9654;</button><button data-p="0" data-k="brake">BRK</button><button data-p="0" data-k="burn">BURN</button><button data-p="0" data-k="fire" class="fireBtn">FIRE</button></div>
     <div class="grp g1"><button data-p="1" data-k="fire" class="fireBtn">FIRE</button><button data-p="1" data-k="burn">BURN</button><button data-p="1" data-k="brake">BRK</button><button data-p="1" data-k="l">&#9664;</button><button data-p="1" data-k="r">&#9654;</button></div>
@@ -1889,6 +1892,8 @@ class Game {
   show(id) {
     ['title', 'pause', 'over'].forEach(o => document.getElementById(o).classList.toggle('hidden', o !== id));
     document.getElementById('hud').style.display = id === 'title' ? 'none' : 'block';
+    // The shared Home button (home.js) shows on the menus only, so it stays off the dials during a run
+    document.documentElement.style.setProperty('--home-display', id ? 'block' : 'none');
     if (id) this.sound.setBurn(0);
     this.updateFsButtons();
   }
@@ -2264,6 +2269,7 @@ Object.assign(Game.prototype, {
     const yes = document.getElementById('wwYes'), no = document.getElementById('wwNo');
     yes.addEventListener('click', e => { e.stopPropagation(); this.wildAnswer(true); });
     no.addEventListener('click', e => { e.stopPropagation(); this.wildAnswer(false); });
+    document.getElementById('touchPause').addEventListener('click', () => this.onAction({ pause: true }));
     window.addEventListener('keydown', e => {
       if (this.wildAsk === null) return;
       e.preventDefault(); e.stopImmediatePropagation();
@@ -2481,5 +2487,6 @@ Object.assign(Game.prototype, {
 
 window.addEventListener('DOMContentLoaded', () => { window.game = new Game(); });
 </script>
+<script src="../home.js"></script>
 </body>
 </html>
