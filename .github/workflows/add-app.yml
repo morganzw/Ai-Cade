@@ -1,0 +1,41 @@
+name: Add new apps
+
+# When a file lands in games/, take its screenshot, add it to games.json and republish the site.
+on:
+  push:
+    branches: [main]
+    paths: ['games/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency: add-app
+
+jobs:
+  add:
+    runs-on: ubuntu-24.04 # comes with Node and Chrome
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - run: npm install --no-save --no-package-lock playwright-core@1.66.1
+      - name: Add new apps
+        id: add
+        run: node tools/add-app.mjs
+      - name: Save and republish
+        if: always() && steps.add.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add games t games.json
+          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Add new app to the library"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          # Commits made by a workflow do not republish GitHub Pages on their own.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

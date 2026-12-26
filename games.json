@@ -1,0 +1,27 @@
+[
+ {"title": "Action", "games": [
+  {"name":"Heart Hill Racers","versions":[{"file":"heart-hill","artifact":"UH1ovnXS4u8NjXFpftYFZW"}]},
+  {"name":"Vector Line","versions":[{"label":"Phone version","file":"vector-mobile","artifact":"T8Pbscp3VFwmwHsS2Q9kPy"},{"label":"1 or 2 players (keyboard)","file":"vector-2p","artifact":"F1md7BsNvs8LGjznWuTcRN"}]},
+  {"name":"Zephyr Sky Sailor","versions":[{"label":"Phone version","file":"zephyr-mobile","artifact":"4Xs8zciPnN1xoMfBco2yRH"},{"label":"Big-screen version","file":"zephyr","artifact":"AoPahRRqaMEPpLyyBwreKB"}]},
+  {"name":"Candy Monster Drive","versions":[{"label":"Candy Monster Drive 2","file":"candy2","artifact":"9P2yFMRH5iPtZwrx23Bsuy"},{"label":"The first one","file":"candy1","artifact":"SPbSHSNCmXMU39gCnjXFWN"}]},
+  {"name":"Balloon Splat","versions":[{"label":"Original","file":"balloon","artifact":"Jyc2HmoJtAN9QSTQ6uzP2t"},{"label":"2D","file":"balloon-2d","artifact":"HhmA5uFiDoDbGr3kcbnofU"},{"label":"Pixel","file":"balloon-pixel","artifact":"EtkQVV87d9MUDJHD2sRRhn"}]},
+  {"name":"Pumpkin Splat","versions":[{"file":"pumpkin","artifact":"SJ33L6hzVLxKy7z36qQTXT"}]},
+  {"name":"Cats in Space Making Pizzas","versions":[{"file":"cats-pizza","artifact":"13uhnLJadzTmTBL5r9cmRx"}]}
+ ]},
+ {"title": "Puzzles & board games", "games": [
+  {"name":"Maze Builder","versions":[{"file":"maze","artifact":"4cjsUxeJW6MftLSg2Z7xxi"}]},
+  {"name":"Photo Slide Puzzle","versions":[{"file":"slide","artifact":"Uxow7Sb4E49HW6hp5D3WuJ"}]},
+  {"name":"Tangram Cards","versions":[{"label":"Tangram Cards Plus","file":"tangram-plus","artifact":"KoxENMqCjQmExWwbitAV5P"},{"label":"The original","file":"tangram","artifact":"PiZJD7VSqSeY6Jvt8pJ2xy"}]},
+  {"name":"Matchstick Puzzles","versions":[{"file":"matchstick","artifact":"MmwticaFERMFEuG1MpEeYN"}]},
+  {"name":"Tin Ring Puzzle","versions":[{"file":"tin-ring","artifact":"N8HzV81Qg8dXewtuW96MFY"}]},
+  {"name":"Mancala","versions":[{"file":"mancala","artifact":"H83wZeKV21Ce2sSZV3rmcn"}]},
+  {"name":"Knight Checkers","versions":[{"file":"knight-checkers","artifact":"NpGfPHMceAcdsEtCUnmxXU"}]},
+  {"name":"Graph Paper Games","versions":[{"file":"graph-paper","artifact":"29P1GM4DZkda7rZJ8YW9jA"}]},
+  {"name":"Giggle Quiz","versions":[{"file":"giggle-quiz","artifact":"8r4zQ7PBH1dai8tjqHUWi4"}]}
+ ]},
+ {"title": "Music makers", "games": [
+  {"name":"Ukulele Guide","versions":[{"file":"ukulele","artifact":"KCku876g9gQVviFxhMR34P"}]},
+  {"name":"Sixteen Key Sampler","versions":[{"file":"sampler","artifact":"FfW44e3YpEb2ovojdCbxYR"}]},
+  {"name":"Orbit","versions":[{"label":"Orbit 2 (synth + drums)","file":"orbit2","artifact":"3JyeNY2ZMMnd6TzeTyF7ya"},{"label":"Orbit 1","file":"orbit","artifact":"4NTTGvq2w8o8WogPMRHUpr"}]}
+ ]}
+]
