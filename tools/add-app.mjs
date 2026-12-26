@@ -1,5 +1,6 @@
 // Adds every app in games/ that is not in games.json yet: tidies its file name,
-// takes its screenshot and puts it on a shelf. Safe to run again at any time.
+// takes its screenshot and puts it on a shelf. Also gives any app without a Home button
+// one, including apps that were just updated. Safe to run again at any time.
 //   node tools/add-app.mjs
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
@@ -82,6 +83,21 @@ async function takeScreenshot(browser, origin, slug) {
   await shrink.close();
 }
 
+// The Home button is one shared file, home.js, that each app loads just before </body>.
+function addHomeButtons() {
+  if (!existsSync(join(ROOT, 'home.js'))) return;
+  for (const name of readdirSync(join(ROOT, 'games')).filter(f => f.endsWith('.html') && !f.startsWith('.'))) {
+    const file = join(ROOT, 'games', name);
+    const html = readFileSync(file, 'utf8');
+    if (/<script[^>]*\ssrc=["']?\.\.\/home\.js/i.test(html)) continue;
+    const end = html.toLowerCase().lastIndexOf('</body>');
+    const at = end < 0 ? html.length : end;
+    const gap = at === 0 || html[at - 1] === '\n' ? '' : '\n';
+    writeFileSync(file, `${html.slice(0, at)}${gap}<script src="../home.js"></script>\n${html.slice(at)}`);
+    console.log(`Added the Home button to games/${name}.`);
+  }
+}
+
 const shelves = JSON.parse(readFileSync(LIST, 'utf8'));
 const listed = new Set(shelves.flatMap(s => s.games.flatMap(g => g.versions.map(v => v.file))));
 const fresh = readdirSync(join(ROOT, 'games'))
@@ -90,6 +106,7 @@ const fresh = readdirSync(join(ROOT, 'games'))
 
 if (!fresh.length) {
   console.log('Nothing to add: every app in games/ is already in games.json.');
+  addHomeButtons();
   process.exit(0);
 }
 
@@ -129,4 +146,5 @@ for (const original of fresh) {
 
 await browser.close();
 server.close();
+addHomeButtons(); // after the screenshots, so the button is not in them
 if (failed) process.exitCode = 1;

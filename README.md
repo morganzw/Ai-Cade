@@ -10,7 +10,7 @@ Upload the app's `.html` file to the `games` folder:
 2. Choose the file and tap **Commit changes**.
 
 That's it. In a few minutes the app appears on the home page. A GitHub Action tidies the file name, takes the
-screenshot, adds the app to the list and republishes the site. If it doesn't appear, the
+screenshot, adds the Home button, adds the app to the list and republishes the site. If it doesn't appear, the
 [Actions tab](https://github.com/morganzw/Ai-Cade/actions/workflows/add-app.yml) says why.
 
 The app must be a single `.html` file. Its name on the home page comes from its `<title>`, and it goes on a shelf
@@ -19,6 +19,11 @@ called "New arrivals". To pick the shelf yourself, put this line in the app's `<
 ```html
 <meta name="aicade:shelf" content="Music makers">
 ```
+
+Two things to ask Claude for when it makes the app:
+
+- **Keep the top left corner clear** in a full-screen game, about 54 × 54 pixels, because the Home button sits there.
+- **Keep images, sounds and data inside the file**, so the app also works offline.
 
 ## Change an app
 
