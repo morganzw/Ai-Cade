@@ -88,7 +88,7 @@
 <div id="tip" role="status"></div>
 
 <div id="title">
-  <div id="name"><h1>Beam Team</h1><h3>Cockpit</h3><p id="sub">Take the wheel and bring everyone home.</p></div>
+  <div id="name"><h1>Beam Team</h1><h3>Cockpit</h3><p id="sub">Two thumbs, two tracks. Bring everyone home.</p></div>
   <div id="panel">
     <div id="ships" role="radiogroup" aria-label="Pick your ship"></div>
     <div id="acts"><button class="go" id="play">Play</button><button class="quiet" id="restart" hidden>Start from mission 1</button></div>
@@ -143,7 +143,9 @@ const TANKS = {
 
 // ---------- Screen ----------
 let W = 0, H = 0, dpr = 1, F = 300, dashY = 0, horizon = 0, inset = { t: 0, b: 0, l: 0, r: 0 };
-const wheel = { x: 0, y: 0, r: 0, angle: 0 }, radar = { x: 0, y: 0, r: 0 }, fireAt = { x: 0, y: 0, r: 0 }, boostAt = { x: 0, y: 0, r: 0 };
+// One slider for each track. v is its speed, from -1 (full reverse) to 1 (full ahead).
+const newSlider = () => ({ x: 0, y: 0, w: 0, h: 0, v: 0, id: null, from: 0, start: 0, at: 0, roll: 0 });
+const left = newSlider(), right = newSlider(), radar = { x: 0, y: 0, r: 0 }, boostAt = { x: 0, y: 0, r: 0 };
 const probe = document.createElement('div');
 probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:var(--st) var(--sr) var(--sb) var(--sl)';
 document.body.append(probe);
@@ -154,22 +156,23 @@ function resize() {
   inset = { t: parseFloat(p.paddingTop), b: parseFloat(p.paddingBottom), l: parseFloat(p.paddingLeft), r: parseFloat(p.paddingRight) };
   const tall = H > W;
   F = Math.max(W * .6, 290);
-  wheel.r = Math.min(W * .33, H * .3, 135);
   if (state === 'title') {
     dashY = $('panel').getBoundingClientRect().top;
-    wheel.r *= .8; wheel.x = W / 2; wheel.y = dashY + wheel.r * .45;
     horizon = dashY * .68;
   } else {
     dashY = H * (tall ? .56 : .6);
-    wheel.x = inset.l + wheel.r + (tall ? 14 : 34); wheel.y = H - inset.b - wheel.r * .66;
     horizon = dashY * .56;
   }
-  const small = W < 350 ? .88 : 1;
-  Object.assign(fireAt, { x: W - inset.r - 58 * small, y: H - inset.b - 66, r: 45 * small });
-  Object.assign(boostAt, { x: fireAt.x - (tall ? 0 : 92), y: fireAt.y - (tall ? 96 : 26), r: 37 * small });
-  const top = wheel.y - wheel.r;
-  if (tall) Object.assign(radar, { x: wheel.x, y: (dashY + 12 + top) / 2, r: clamp((top - dashY - 12) / 2 - 7, 24, 48) });
-  else Object.assign(radar, { x: W * .52, y: (dashY + 12 + H - inset.b) / 2, r: Math.min((H - inset.b - dashY) / 2 - 14, 64) });
+  const floor = H - inset.b - 16, w = clamp(W * .19, 58, 78), h = tall ? Math.min(floor - dashY - 30, 300) : Math.min(H * .6, 260);
+  Object.assign(left, { x: inset.l + w / 2 + 18, y: floor - h / 2, w, h }); Object.assign(right, { x: W - inset.r - w / 2 - 18, y: floor - h / 2, w, h });
+  // Between the sliders: radar, then BOOST
+  if (tall) {
+    const room = floor - dashY - 14, r = clamp(Math.min(room * .25, (right.x - left.x - w) * .4), 34, 64), b = clamp(room * .17, 34, 44);
+    Object.assign(radar, { x: W / 2, y: dashY + 16 + r, r }); Object.assign(boostAt, { x: W / 2, y: Math.min(floor - b - 4, dashY + 16 + r * 2 + 34 + b), r: b });
+  } else {
+    const r = Math.min((floor - dashY) / 2 - 6, 64);
+    Object.assign(radar, { x: W / 2 - r - 14, y: (dashY + 8 + floor) / 2, r }); Object.assign(boostAt, { x: W / 2 + 58, y: radar.y, r: Math.min(r, 44) });
+  }
   const m = $('map'); m.width = Math.max(1, m.clientWidth * dpr); m.height = 26 * dpr;
 }
 addEventListener('resize', resize);
@@ -223,7 +226,7 @@ const sfx = {
 // A flat land seen from the pilot's seat. x is east, z is north, y is up. The base is at 0, 0.
 let state = 'title', time = 0, last = 0;
 let mission, place, EDGE, people, tanks, rockets, shells, bits, houses, ship, spares, shake, need, got, reinforce, winTimer, respawn, cracks;
-const BASE_R = 125, EYE = 58, CRUISE_SLOW = .5;
+const BASE_R = 125, EYE = 58;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 // How far you would have to turn to face something. Negative is left.
@@ -236,7 +239,7 @@ function newTank(kind, x, z) {
   return { kind, x, z, hx: x, hz: z, hp: k.hp, max: k.hp, cool: rand(.1, .5), warn: 0, hit: 0, roll: 0, turn: rand(0, TAU), bump: 0, rider: kind === 'cage' ? newPerson(x, z) : null };
 }
 function newShip() {
-  return { kind: save.ship, x: 0, z: -70, yaw: 0, speed: 0, hearts: SHIPS[save.ship].hearts, safe: 0, cool: 0, side: 1, kick: [0, 0], aboard: [], unload: 0, fix: 0, fuel: 1, boost: false };
+  return { kind: save.ship, x: 0, z: -70, yaw: 0, speed: 0, hearts: SHIPS[save.ship].hearts, safe: 0, cool: 0, kick: [0, 0], aboard: [], unload: 0, fix: 0, fuel: 1, boost: false, lean: 0 };
 }
 function build(n) {
   mission = n; place = PLACES[(n - 1) % PLACES.length];
@@ -262,48 +265,46 @@ function build(n) {
   if (n >= 3) add('rocket', Math.min(Math.floor(n / 2), 5), 160);
   if (n % 3 === 0) { const h = houses.at(-1), a = Math.atan2(h.x, h.z) + .4, d = Math.hypot(h.x, h.z); tanks.push(newTank('boss', Math.sin(a) * d, Math.cos(a) * d)); }
   need = people.length + tanks.filter(t => t.rider).length;
-  got = 0; shake = 0; reinforce = 18; winTimer = 0; respawn = 0; ship = newShip(); spares = 2; wheel.angle = 0;
+  got = 0; shake = 0; reinforce = 18; winTimer = 0; respawn = 0; ship = newShip(); spares = 2; left.v = right.v = 0;
 }
 
 // ---------- Input ----------
 const keys = new Set();
-let grip = null; // the thumb on the steering wheel
-const thumbs = new Map(); // touches on the FIRE and BOOST buttons
-const LOCK = 1.75; // how far the wheel turns each way, in radians
+const thumbs = new Set(); // touches holding BOOST
 const near = (e, b, extra) => Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r + extra;
-const buttonAt = e => near(e, boostAt, 7) ? 'boost' : near(e, fireAt, 12) ? 'fire' : null;
-const held = name => [...thumbs.values()].some(t => t.on === name);
-const firing = () => keys.has('Space') || held('fire');
-const boostHeld = () => keys.has('ShiftLeft') || keys.has('ShiftRight') || held('boost');
+// Pressing both thumbs down together fires, and holding them keeps firing. Put them down one
+// after the other to drive without shooting.
+const TOGETHER = 350;
+const travel = s => s.h / 2 - s.w * .42;
+const bothDown = () => left.id !== null && right.id !== null && Math.abs(left.at - right.at) < TOGETHER;
+const firing = () => keys.has('Space') || bothDown();
+const boostHeld = () => keys.has('ShiftLeft') || keys.has('ShiftRight') || thumbs.size > 0;
 
 cv.addEventListener('pointerdown', e => {
   wakeAudio();
   if (state !== 'play') return;
   e.preventDefault();
   try { cv.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
-  const on = buttonAt(e);
-  if (on) { thumbs.set(e.pointerId, { on }); return; }
-  if (grip) return;
-  const dx = e.clientX - wheel.x, dy = e.clientY - wheel.y, d = Math.hypot(dx, dy);
-  // Grab the rim to turn it like a real wheel. Anywhere else, slide left or right.
-  const rim = d > wheel.r * .45 && d < wheel.r * 1.35 && dy < wheel.r * .3;
-  grip = { id: e.pointerId, rim, a: Math.atan2(dy, dx), x: e.clientX };
+  if (near(e, boostAt, 9)) { thumbs.add(e.pointerId); return; }
+  // Each thumb gets the slider on its own side, wherever it lands
+  const s = e.clientX < W / 2 ? left : right;
+  if (s.id !== null) return;
+  Object.assign(s, { id: e.pointerId, from: s.v, start: e.clientY, at: performance.now() });
 });
 cv.addEventListener('pointermove', e => {
-  const t = thumbs.get(e.pointerId);
-  if (t) { t.on = buttonAt(e) || t.on; return; }
-  if (!grip || e.pointerId !== grip.id) return;
-  if (grip.rim) {
-    const a = Math.atan2(e.clientY - wheel.y, e.clientX - wheel.x);
-    wheel.angle += wrap(a - grip.a); grip.a = a;
-  } else { wheel.angle += (e.clientX - grip.x) / wheel.r * 1.5; grip.x = e.clientX; }
-  wheel.angle = clamp(wheel.angle, -LOCK, LOCK);
+  for (const s of [left, right]) if (s.id === e.pointerId) {
+    // A slider moves with the thumb and stays where you leave it, so a quick press never changes your speed
+    const dy = s.start - e.clientY, slack = 5;
+    if (Math.abs(dy) < slack && s.v === s.from) return;
+    const v = clamp(s.from + (dy - Math.sign(dy) * slack) / travel(s), -1, 1);
+    s.v = Math.abs(v) < .09 ? 0 : v; // easy to find "stop"
+  }
 });
-const lift = e => { if (grip && e.pointerId === grip.id) grip = null; thumbs.delete(e.pointerId); };
+const lift = e => { for (const s of [left, right]) if (s.id === e.pointerId) s.id = null; thumbs.delete(e.pointerId); };
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(type, lift);
-const letGo = () => { grip = null; thumbs.clear(); keys.clear(); };
+const letGo = () => { left.id = right.id = null; thumbs.clear(); keys.clear(); };
 
-const DRIVE = ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight'];
+const DRIVE = ['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS', 'Space', 'ShiftLeft', 'ShiftRight'];
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
@@ -320,14 +321,15 @@ let tipUntil = 0, lesson = 0;
 function say(text, secs = 3) { $('tip').textContent = text; $('tip').classList.add('on'); tipUntil = time + secs; }
 const touch = matchMedia('(pointer: coarse)').matches;
 const LESSONS = [
-  [() => Math.abs(wheel.angle) > .5, () => touch ? 'Turn the steering wheel to drive' : 'Steer with the arrow keys'],
+  [() => Math.hypot(ship.x, ship.z + 70) > 70, () => touch ? 'Slide both thumbs up to drive' : 'Hold W and the up arrow to drive'],
+  [() => Math.abs(left.v - right.v) > .35, () => touch ? 'Slide one thumb higher than the other to turn' : 'W and S move the left track. The arrows move the right'],
   [() => ship.aboard.length > 0 || got > 0, () => 'Drive up to people to beam them in'],
   [() => got > 0, () => (ship.aboard.length >= SHIPS[ship.kind].seats ? 'Full! ' : '') + 'Drive to the green light. ' + (touch ? 'Hold BOOST!' : 'Hold Shift to boost!')],
 ];
 function teach() {
   if (mission !== 1 || lesson >= LESSONS.length || time < tipUntil) return;
   if (LESSONS[lesson][0]()) { lesson++; return; }
-  if (lesson > 0 && !got && target()) say(touch ? 'Press FIRE! Your boosters chase the tank' : 'Press Space! Your boosters chase the tank', .4);
+  if (lesson > 1 && !got && target()) say(touch ? 'Press both thumbs down together to fire!' : 'Press Space to fire! Your boosters chase the tank', .4);
   else say(LESSONS[lesson][1](), .4);
 }
 
@@ -343,12 +345,11 @@ function target() {
   }
   return best;
 }
-// The boosters shoot by turns, left then right. Each rocket bends toward the tank you face.
+// Both boosters shoot at once. The rockets bend toward the tank you face.
 function launch() {
-  ship.side *= -1; ship.kick[ship.side > 0 ? 1 : 0] = 1;
-  const a = ship.yaw + ship.side * .05, c = Math.cos(ship.yaw), s = Math.sin(ship.yaw);
-  rockets.push({ x: ship.x + c * 34 * ship.side + s * 40, z: ship.z - s * 34 * ship.side + c * 40, y: 36, a, goal: target(), life: 1.7 });
-  sfx.launch(); jolt(2);
+  const c = Math.cos(ship.yaw), s = Math.sin(ship.yaw), goal = target();
+  for (const side of [-1, 1]) rockets.push({ x: ship.x + c * 34 * side + s * 40, z: ship.z - s * 34 * side + c * 40, y: 36, a: ship.yaw + side * .07, goal, life: 1.7 });
+  ship.kick = [1, 1]; sfx.launch(); jolt(3);
 }
 const puff = (x, y, z, r, c, life, up = 12) => { if (bits.length < 260) bits.push({ x, y, z, vx: rand(-8, 8), vy: up, vz: rand(-8, 8), r, c, life, max: life, soft: true }); };
 function burst(x, y, z, colors, n, power) {
@@ -393,40 +394,38 @@ function update(dt) {
   ship.kick = ship.kick.map(k => Math.max(0, k - dt * 4));
   const kind = SHIPS[ship.kind];
 
-  const turn = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
-  if (turn) wheel.angle = clamp(wheel.angle + (turn * LOCK - wheel.angle) * (1 - Math.exp(-dt * 5)), -LOCK, LOCK);
-  else if (!grip) wheel.angle *= Math.exp(-dt * 7);
+  const key = (up, down) => (keys.has(up) ? 1 : 0) - (keys.has(down) ? 1 : 0);
+  left.v = clamp(left.v + key('KeyW', 'KeyS') * dt * 2.2, -1, 1); right.v = clamp(right.v + key('ArrowUp', 'ArrowDown') * dt * 2.2, -1, 1);
 
   if (respawn) {
     if ((respawn -= dt) <= 0) {
       respawn = 0;
       if (!spares) return lose();
-      spares--; const k = ship.kind; ship = newShip(); ship.kind = k; ship.safe = 2; cracks = [];
+      spares--; left.v = right.v = 0; const k = ship.kind; ship = newShip(); ship.kind = k; ship.safe = 2; cracks = [];
     }
   } else {
-    const steer = wheel.angle / LOCK, room = kind.seats - ship.aboard.length;
+    const room = kind.seats - ship.aboard.length;
     const hot = boostHeld() && ship.fuel > (ship.boost ? 0 : .2);
     if (hot && !ship.boost) { sfx.boost(); jolt(5); }
     ship.boost = hot;
     ship.fuel = clamp(ship.fuel + (hot ? -dt / 2.2 : dt / 3), 0, 1);
-    // The ship drives itself forward, and eases off for tight turns, for people and for the base.
-    let want = kind.speed * (1 - .5 * Math.abs(steer));
-    if (hot) want *= 2.1;
-    else {
-      const slow = (ship.aboard.length || ship.hearts < kind.hearts) && dist(ship, { x: 0, z: 0 }) < BASE_R || room > 0 && people.some(p => p.mode === 'wait' && dist(p, ship) < 190);
-      if (slow) want *= CRUISE_SLOW;
-    }
+    // The two tracks together set the speed. The gap between them turns the ship, on the spot if they oppose.
+    const pull = (left.v + right.v) / 2, gap = (left.v - right.v) / 2, even = .08;
+    const turn = Math.sign(gap) * Math.max(0, Math.abs(gap) - even) / (1 - even); // nearly level thumbs drive straight
+    const want = kind.speed * (hot ? Math.max(1, pull + .6) * 2 : pull * (pull < 0 ? .7 : 1));
     ship.speed += (want - ship.speed) * (1 - Math.exp(-dt * (hot ? 4 : 2.6)));
-    ship.yaw = wrap(ship.yaw + Math.sign(steer) * Math.abs(steer) ** 1.25 * 1.55 * dt);
+    ship.lean += (turn - ship.lean) * (1 - Math.exp(-dt * 8));
+    ship.yaw = wrap(ship.yaw + ship.lean * 1.9 * dt);
+    for (const [s, side] of [[left, 1], [right, -1]]) s.roll += (ship.speed * .6 + side * ship.lean * 90) * dt;
     ship.x += Math.sin(ship.yaw) * ship.speed * dt; ship.z += Math.cos(ship.yaw) * ship.speed * dt;
     const out = Math.hypot(ship.x, ship.z);
     if (out > EDGE + 260) { ship.x *= (EDGE + 260) / out; ship.z *= (EDGE + 260) / out; if (time > tipUntil) say('That is the edge of the map. Turn around!', 1); }
     ship.safe = Math.max(0, ship.safe - dt); ship.cool -= dt;
-    if (firing() && ship.cool <= 0 && !winTimer) { ship.cool = .4; launch(); }
+    if (firing() && ship.cool <= 0 && !winTimer) { ship.cool = .8; launch(); }
 
-    let left = room - people.filter(p => p.mode === 'beam').length;
+    let free = room - people.filter(p => p.mode === 'beam').length;
     for (const p of people) if (p.mode === 'wait' && dist(p, ship) < 105) {
-      if (left-- > 0) { p.mode = 'beam'; p.t = 0; sfx.up(); }
+      if (free-- > 0) { p.mode = 'beam'; p.t = 0; sfx.up(); }
       else if (time > tipUntil) say('Full! Drive back to the tall green light', 1.6);
     }
     if (dist(ship, { x: 0, z: 0 }) < BASE_R) {
@@ -435,7 +434,7 @@ function update(dt) {
         if (ship.unload <= 0) {
           ship.unload = .24;
           const p = ship.aboard.pop(), a = got * .42 - 1.3;
-          Object.assign(p, { mode: 'land', x: ship.x + Math.sin(ship.yaw) * 150, z: ship.z + Math.cos(ship.yaw) * 150, y: 50, gx: Math.sin(a) * 118, gz: 105 + Math.cos(a) * 40 });
+          Object.assign(p, { mode: 'land', x: ship.x + Math.sin(ship.yaw) * 150, z: ship.z + Math.cos(ship.yaw) * 150, y: 50, gx: -190 + Math.sin(a) * 75, gz: 70 + Math.cos(a) * 30 });
           people.push(p); got++; save.saved++; sfx.home(got);
           if (got >= need) { winTimer = 2.8; save.mission = Math.max(save.mission, mission + 1); sfx.win(); say('Everyone is home!', 3); shells = []; }
           store();
@@ -583,7 +582,7 @@ function scenery(list) {
       g.fillStyle = hash(id + .8) < .5 ? place.top : place.earth; g.globalAlpha = .55;
       g.beginPath(); g.ellipse(p.x, p.y, r * p.k, r * p.k * Math.min(.5, eye / p.depth), 0, 0, TAU); g.fill(); g.globalAlpha = 1;
     }
-    if (hash(id + .6) < .42 && Math.hypot(x, z) > 260 && !houses.some(h => Math.hypot(h.x - x, h.z - z) < 130)) list.push({ p, draw: () => drawProp(hash(id + .9)) });
+    if (hash(id + .6) < .42 && Math.hypot(x, z) > 330 && !houses.some(h => Math.hypot(h.x - x, h.z - z) < 130)) list.push({ p, draw: () => drawProp(hash(id + .9)) });
   }
 }
 function drawProp(v) {
@@ -724,7 +723,7 @@ function drawWorld() {
   lens += ((speedy ? F * .8 : F) - lens) * .1; eye = EYE + Math.sin(time * 2.4) * 1.5;
   g.save();
   // Lean into the turn
-  g.translate(W / 2, horizon); g.rotate(-wheel.angle / LOCK * (calm ? 0 : .11)); g.scale(1.06, 1.06);
+  g.translate(W / 2, horizon); g.rotate(-ship.lean * (calm ? 0 : .11)); g.scale(1.06, 1.06);
   g.translate(-W / 2 + (shake ? rand(-shake, shake) : 0), -horizon + (shake ? rand(-shake, shake) : 0));
   drawSky();
   // Things right against the glass fade away, so nothing ever blocks the view
@@ -732,7 +731,7 @@ function drawWorld() {
   scenery(list);
   if (state !== 'title') { ring(BASE_R, '#fff4d9', 5); ring(BASE_R - 18, '#12a69a', 5); }
   for (const h of houses) add(h.x, 0, h.z, () => { g.scale(1.6, 1.6); drawHouse(h); }, 130);
-  if (state !== 'title') add(0, 0, 175, drawHospital, 130);
+  if (state !== 'title') add(-215, 0, 130, drawHospital, 130);
   // The green light over the base shows from anywhere
   if (state !== 'title') add(0, 0, 0, () => { const w = 26 + Math.sin(time * 3) * 3; g.fillStyle = 'rgba(94,240,190,.3)'; g.fillRect(-w, -900, w * 2, 900); g.fillStyle = 'rgba(190,255,225,.45)'; g.fillRect(-w * .4, -900, w * .8, 900); });
   for (const p of people) {
@@ -791,10 +790,11 @@ function drawGuide() {
 
 function drawCockpit() {
   const color = SHIPS[ship.kind].color, title = state === 'title';
+  const podIn = title || H > W ? 0 : left.w + 34; // sideways, the sliders need the edges
   // Boosters outside the glass. They kick back when they shoot.
   for (const s of [-1, 1]) {
     const kick = ship.kick[s > 0 ? 1 : 0], u = clamp(W / 430, .8, 1.25);
-    g.save(); g.translate(s > 0 ? W - inset.r : inset.l, dashY - 6 + kick * 9); g.scale(s * u, u); g.rotate(-.5);
+    g.save(); g.translate(s > 0 ? W - inset.r - podIn : inset.l + podIn, dashY - 6 + kick * 9); g.scale(s * u, u); g.rotate(-.5);
     if (ship.boost && !respawn) { g.fillStyle = '#ff6a2b'; g.beginPath(); g.ellipse(6, 4, 44 + Math.sin(time * 50) * 6, 50, 0, 0, TAU); g.fill(); g.fillStyle = '#ffd35c'; g.beginPath(); g.ellipse(4, 6, 32 + Math.sin(time * 43) * 4, 40, 0, 0, TAU); g.fill(); }
     g.fillStyle = INK; box(g, -31, -76, 38, 90, 12); g.fillStyle = '#f5b72e'; box(g, -27, -72, 30, 90, 10);
     g.fillStyle = color; g.fillRect(-27, -46, 30, 14); g.fillStyle = INK; box(g, -23, -84, 22, 16, 5);
@@ -822,23 +822,25 @@ function drawCockpit() {
   // Dashboard
   const hood = c => { g.fillStyle = c; g.beginPath(); g.moveTo(-5, H + 5); g.lineTo(-5, dashY + 16); g.quadraticCurveTo(W / 2, dashY - 16, W + 5, dashY + 16); g.lineTo(W + 5, H + 5); g.fill(); };
   hood(color); g.translate(0, 9); hood('#47283f'); g.translate(0, 5); hood(INK); g.translate(0, -14);
-  if (!title) { drawRadar(); drawButtons(); }
-  drawWheel(color);
+  if (!title) { drawRadar(); drawBoost(); drawSlider(left, color); drawSlider(right, color); }
 }
-function drawWheel(color) {
-  const r = wheel.r, rim = r * .17;
-  g.save(); g.translate(wheel.x, wheel.y); g.rotate(wheel.angle);
-  g.lineCap = 'butt';
-  g.strokeStyle = '#d9bd94'; g.lineWidth = r * .15;
-  g.beginPath(); for (const a of [Math.PI + .12, -.12, Math.PI / 2]) { g.moveTo(0, 0); g.lineTo(Math.cos(a) * r * .9, Math.sin(a) * r * .9); } g.stroke();
-  const arc = (c, w, a, b) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r - rim / 2, a, b); g.stroke(); };
-  arc(INK, rim + 8, 0, TAU); arc(CREAM, rim, 0, TAU);
-  arc(color, rim, -.62, .3); arc(color, rim, Math.PI - .3, Math.PI + .62); arc(color, rim, -Math.PI / 2 - .09, -Math.PI / 2 + .09);
-  g.fillStyle = INK; for (const m of [0, Math.PI]) for (let i = -3; i < 2; i++) { const a = m ? m - i * .17 - .1 : i * .17 + .1; disc(g, Math.cos(a) * (r - rim / 2), Math.sin(a) * (r - rim / 2), rim * .1); }
-  g.fillStyle = INK; disc(g, 0, 0, r * .34); g.fillStyle = CREAM; disc(g, 0, 0, r * .3); g.fillStyle = color; disc(g, 0, 0, r * .24);
-  g.fillStyle = '#ffe58a'; poly(g, [-r * .05, -r * .12, r * .05, -r * .12, r * .14, r * .16, -r * .14, r * .16]);
-  g.fillStyle = CREAM; g.beginPath(); g.ellipse(0, -r * .12, r * .15, r * .055, 0, 0, TAU); g.fill();
+// The slot of each slider is a tank track that rolls as fast as that side is going
+function drawSlider(s, color) {
+  const { x, y, w, h } = s, top = y - h / 2, tw = w * .62, hot = bothDown() || keys.has('Space');
+  g.fillStyle = '#6b4a5e'; box(g, x - tw / 2 - 7, top - 5, tw + 14, h + 10, tw * .45);
+  g.save(); g.beginPath(); g.roundRect(x - tw / 2, top, tw, h, tw * .36); g.clip();
+  g.fillStyle = '#1a0b17'; g.fillRect(x - tw / 2, top, tw, h);
+  g.fillStyle = '#4b2f43'; const step = 17, slip = ((s.roll % step) + step) % step;
+  for (let ly = top - step + slip; ly < top + h; ly += step) box(g, x - tw / 2 + 4, ly + 3, tw - 8, 10, 3);
   g.restore();
+  // The mark for "stop"
+  g.fillStyle = CREAM; for (const d of [-1, 1]) poly(g, [x + d * (tw / 2 + 9), y, x + d * (tw / 2 - 1), y - 6, x + d * (tw / 2 - 1), y + 6]);
+  const hy = y - s.v * travel(s), hh = w * .72, down = s.id !== null ? 2 : 0;
+  g.fillStyle = INK; box(g, x - w / 2 - 4, hy - hh / 2 - 2, w + 8, hh + 10, 17);
+  g.fillStyle = '#d9bd94'; box(g, x - w / 2, hy - hh / 2 + 4, w, hh, 14);
+  g.fillStyle = hot ? '#ff6a4f' : CREAM; box(g, x - w / 2, hy - hh / 2 + down, w, hh - 2, 14);
+  if (hot) { g.fillStyle = CREAM; g.font = `800 ${Math.round(w * .29)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FIRE', x, hy + down); return; }
+  g.fillStyle = color; for (const d of [-1, 1]) poly(g, [x - w * .2, hy + down + d * 6, x + w * .2, hy + down + d * 6, x, hy + down + d * (6 + w * .16)]);
 }
 function drawRadar() {
   const { x, y, r } = radar, range = EDGE * .95, dot = (o, c, s) => {
@@ -851,12 +853,9 @@ function drawRadar() {
   for (const p of people) if (p.mode === 'wait' || p.mode === 'fall') dot(p, CREAM, r * .07);
   g.fillStyle = '#ffd35c'; poly(g, [x, y - 7, x + 5, y + 5, x - 5, y + 5]);
 }
-function drawButtons() {
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  const f = fireAt, b = boostAt, on = firing();
-  g.fillStyle = '#6b1f1c'; disc(g, f.x, f.y + 5, f.r); g.fillStyle = on ? '#ff6a4f' : '#e8432e'; disc(g, f.x, f.y + (on ? 4 : 0), f.r);
-  g.fillStyle = CREAM; g.font = `800 ${Math.round(f.r * .46)}px ${FONT}`; g.fillText('FIRE', f.x, f.y + (on ? 5 : 1));
-  g.fillStyle = '#47283f'; disc(g, b.x, b.y, b.r); g.lineCap = 'round';
+function drawBoost() {
+  const b = boostAt; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = ship.boost ? '#7a3a2c' : '#47283f'; disc(g, b.x, b.y, b.r); g.lineCap = 'round';
   g.lineWidth = 6; g.strokeStyle = '#6b4a5e'; g.beginPath(); g.arc(b.x, b.y, b.r - 3, 0, TAU); g.stroke();
   g.strokeStyle = ship.fuel > .2 || ship.boost ? '#ffb02e' : '#e8432e'; g.beginPath(); g.arc(b.x, b.y, b.r - 3, -Math.PI / 2, -Math.PI / 2 + TAU * ship.fuel); g.stroke();
   g.fillStyle = ship.boost ? '#ffd35c' : CREAM; g.font = `800 ${Math.round(b.r * .37)}px ${FONT}`; g.fillText('BOOST', b.x, b.y + 1);
@@ -892,7 +891,7 @@ function toTitle() {
   $('card').hidden = $('hud').hidden = true; $('title').hidden = false; $('tip').classList.remove('on');
   $('play').textContent = save.mission > 1 ? `Play mission ${save.mission}` : 'Play';
   $('restart').hidden = save.mission < 2;
-  $('sub').textContent = save.saved ? `You have saved ${save.saved} ${save.saved === 1 ? 'person' : 'people'} so far.` : 'Take the wheel and bring everyone home.';
+  $('sub').textContent = save.saved ? `You have saved ${save.saved} ${save.saved === 1 ? 'person' : 'people'} so far.` : 'Two thumbs, two tracks. Bring everyone home.';
   resize(); poseTitle(0);
 }
 // A little drive behind the title: people waving ahead, a tank rolling in
@@ -900,7 +899,7 @@ function poseTitle(dt) {
   time += dt;
   const h = houses[0];
   ship.kind = save.ship; ship.x = h.x + Math.sin(time * .5) * 14; ship.z = h.z - 400; ship.yaw = Math.sin(time * .4) * .05 + .02;
-  wheel.angle = Math.sin(time * .4 + 1.4) * .35;
+  ship.lean = Math.sin(time * .4 + 1.4) * .2;
   if (!tanks.titled) { tanks = [newTank('small', 0, 0)]; tanks.titled = true; }
   const wide = Math.min(W / F, 1.7) * .3 * 400;
   tanks[0].x = h.x + wide; tanks[0].z = h.z - 10 + Math.sin(time * .8) * 14; tanks[0].roll += dt * 20;
