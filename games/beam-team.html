@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2a7f8e">
+<meta name="aicade:shelf" content="Action">
+<title>Beam Team</title>
+<style>
+  :root{
+    --cream:#fff4d9; --ink:#2b1426; --red:#e8432e; --gold:#f5b72e;
+    --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+    --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
+  html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#2a7f8e;color:var(--cream);
+    font-family:Futura,"Avenir Next","Century Gothic",Jost,system-ui,sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+  #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+  button:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+
+  /* In-game readouts. The left margin keeps the Home button's corner clear. */
+  #hud{position:fixed;top:calc(var(--st) + 10px);left:calc(var(--sl) + 66px);right:calc(var(--sr) + 10px);
+    display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+  #gauges{flex:1;min-width:0;max-width:460px;margin:0 auto;background:var(--ink);border-radius:12px;padding:7px 11px 8px}
+  #row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;font-weight:700;line-height:17px;white-space:nowrap}
+  #hearts{display:flex;gap:3px;margin-top:4px}
+  #hearts i{flex:1;height:7px;border-radius:3px;background:#6b4a5e}
+  #hearts i.on{background:var(--red)}
+  #map{display:block;width:100%;height:16px;margin-top:4px}
+  #pauseBtn{pointer-events:auto;flex:none;width:44px;height:44px;border-radius:50%;background:var(--ink);display:grid;place-items:center}
+  #pauseBtn::before{content:"";width:14px;height:16px;border:solid var(--cream);border-width:0 5px}
+  #tip{position:fixed;left:50%;top:calc(var(--st) + 82px);transform:translateX(-50%);width:max-content;max-width:min(86vw,440px);
+    background:var(--cream);color:var(--ink);font-size:17px;font-weight:700;line-height:1.25;text-align:center;text-wrap:balance;
+    padding:9px 16px;border-radius:12px;pointer-events:none;opacity:0;transition:opacity .2s}
+  #tip.on{opacity:1}
+
+  /* Title */
+  #title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+  #name{padding:calc(var(--st) + 14px) 62px 0;text-align:center}
+  h1{margin:0;font-size:clamp(40px,min(15vw,17vh),104px);line-height:.88;letter-spacing:-.02em;font-weight:800;text-transform:uppercase}
+  #name p{margin:8px 0 0;font-size:17px;font-weight:600;text-wrap:balance}
+  #panel{pointer-events:auto;padding:14px calc(var(--sr) + 14px) calc(max(var(--sb),12px) + 4px) calc(var(--sl) + 14px);
+    background:var(--ink);display:flex;flex-direction:column;align-items:center;gap:12px}
+  #ships{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;max-width:480px}
+  .ship{border-radius:14px;padding:8px 4px 9px;background:#47283f;display:flex;flex-direction:column;align-items:center;gap:1px}
+  .ship[aria-checked=true]{background:var(--cream);color:var(--ink)}
+  .ship canvas{width:92px;height:54px;max-width:100%}
+  .ship b{font-size:17px;line-height:1.2}
+  .ship span{font-size:13px;line-height:1.25}
+  .go{background:var(--red);color:#fff;font-size:21px;font-weight:800;border-radius:14px;min-height:52px;padding:0 30px}
+  .go:active{transform:translateY(2px)}
+  .quiet{min-height:44px;padding:0 14px;font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+  #acts{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 8px}
+
+  /* Pause, mission done, out of ships */
+  #card{position:fixed;inset:0;display:grid;place-items:center;padding:calc(var(--st) + 60px) 20px calc(var(--sb) + 20px);background:rgba(43,20,38,.55)}
+  #card>div{background:var(--cream);color:var(--ink);border-radius:20px;padding:24px 22px 16px;width:100%;max-width:360px;text-align:center;
+    display:flex;flex-direction:column;align-items:center;gap:8px;max-height:100%;overflow:auto}
+  #card h2{margin:0;font-size:32px;line-height:1;font-weight:800;text-wrap:balance}
+  #card p{margin:2px 0 8px;font-size:17px;line-height:1.35;text-wrap:balance}
+
+  @media (max-height:480px){
+    #name{padding-top:calc(var(--st) + 8px)} #name p{margin-top:2px;font-size:15px}
+    #panel{flex-direction:row;justify-content:center;gap:18px;padding-top:9px}
+    #ships{max-width:390px}
+    .ship{padding:4px 4px 6px}.ship canvas{width:75px;height:44px}
+    #acts{flex-direction:column}
+    #card{padding-top:calc(var(--st) + 12px);padding-bottom:12px}
+    #card>div{padding:16px 20px 8px;gap:4px}
+  }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Beam Team game"></canvas>
+
+<div id="hud" hidden>
+  <div id="gauges">
+    <div id="row"><span id="seats"></span><span id="saved"></span></div>
+    <div id="hearts" role="img"></div>
+    <canvas id="map" aria-hidden="true"></canvas>
+  </div>
+  <button id="pauseBtn" aria-label="Pause"></button>
+</div>
+<div id="tip" role="status"></div>
+
+<div id="title">
+  <div id="name"><h1>Beam Team</h1><p id="sub">Blast the robot tanks. Bring everyone home.</p></div>
+  <div id="panel">
+    <div id="ships" role="radiogroup" aria-label="Pick your ship"></div>
+    <div id="acts"><button class="go" id="play">Play</button><button class="quiet" id="restart" hidden>Start from mission 1</button></div>
+  </div>
+</div>
+
+<div id="card" hidden><div role="dialog" aria-labelledby="cardH">
+  <h2 id="cardH"></h2><p id="cardP"></p>
+  <button class="go" id="cardGo"></button>
+  <button class="quiet" id="cardSound"></button>
+  <button class="quiet" id="cardQuit">Change ship</button>
+</div></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const cv = $('view'), g = cv.getContext('2d');
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- Saved progress ----------
+const KEY = 'beam-team-v1';
+const save = { mission: 1, saved: 0, ship: 1, mute: false };
+try { Object.assign(save, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* private mode */ }
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode */ } };
+
+// ---------- What's in the game ----------
+const SHIPS = [
+  { name: 'Dart', note: 'Fast, 3 seats', speed: 330, hearts: 4, seats: 3, color: '#e8432e' },
+  { name: 'Bubble', note: 'Steady, 4 seats', speed: 270, hearts: 5, seats: 4, color: '#12a69a' },
+  { name: 'Whale', note: 'Tough, 6 seats', speed: 225, hearts: 7, seats: 6, color: '#3f63d6' },
+];
+if (!SHIPS[save.ship]) save.ship = 1;
+
+const PLACES = [
+  { name: 'Red Canyon', sky: ['#2a7f8e', '#55a59d', '#a3cba8', '#f4dea4'], sun: '#fff3cf', far: '#dc9160', mid: '#b9573c', ground: '#6f2d33', top: '#93403a', earth: '#4b1e2b', shape: 'mesa' },
+  { name: 'Sunset Jungle', sky: ['#dd5a45', '#ee8450', '#f6ae5e', '#fbd98b'], sun: '#fff0bd', far: '#93a05c', mid: '#437356', ground: '#1f4a3c', top: '#2f6a4e', earth: '#143029', shape: 'round' },
+  { name: 'Frost Peaks', sky: ['#14234d', '#24427a', '#4a75a5', '#9fc3cf'], sun: '#f4f7ea', far: '#7fa5c2', mid: '#44698f', ground: '#dcebee', top: '#ffffff', earth: '#5a7c99', shape: 'peak' },
+  { name: 'Midnight City', sky: ['#1b1036', '#3d1f61', '#7a357f', '#cf5a83'], sun: '#ffd9a8', far: '#55296f', mid: '#321a4e', ground: '#1b0f30', top: '#4d2a6b', earth: '#120922', shape: 'city' },
+];
+const SKINS = ['#f3c49b', '#c98a5b', '#8d5636', '#5e3825', '#e8b088'];
+const SHIRTS = ['#e8432e', '#12a69a', '#f5b72e', '#3f63d6', '#e86aa6', '#ffffff'];
+const TANKS = {
+  small: { hp: 7, w: 62, h: 40, speed: 34, wait: 1.9, color: '#f5b72e', dark: '#c98418' },
+  rocket: { hp: 9, w: 70, h: 44, speed: 26, wait: 3.2, color: '#e5527f', dark: '#a92f59' },
+  cage: { hp: 8, w: 72, h: 52, speed: 42, wait: 3.4, color: '#a48be0', dark: '#6f55b0' },
+  boss: { hp: 75, w: 150, h: 96, speed: 18, wait: 2.4, color: '#e8432e', dark: '#9d2422' },
+};
+
+// ---------- Screen ----------
+let W = 0, H = 0, dpr = 1, S = 1, GY = 0, viewW = 0, skyTop = 0;
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  S = Math.min(W / 430, H * .82 / 470);
+  // Upright phones get a deep band of earth, so thumbs rest below the action.
+  GY = H * (H > W ? .76 : .86);
+  if (state === 'title') {
+    const top = $('panel').getBoundingClientRect().top;
+    GY = top - 22;
+    S = Math.min(S, (GY - $('name').getBoundingClientRect().bottom) / 185);
+  }
+  S = Math.max(S, .3);
+  viewW = W / S; skyTop = -GY / S;
+  const m = $('map'); m.width = Math.max(1, m.clientWidth * dpr); m.height = 16 * dpr;
+}
+addEventListener('resize', resize);
+
+// ---------- Sound (made on the fly, no files) ----------
+let ac, out, noiseBuf;
+function wakeAudio() {
+  if (save.mute) return;
+  try {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+  } catch { ac = null; }
+}
+const canHear = () => ac && ac.state === 'running' && !save.mute;
+function tone(from, to, len, vol, type = 'triangle', delay = 0) {
+  if (!canHear()) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), v = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(v).connect(out); o.start(t); o.stop(t + len);
+}
+function noise(len, vol, freq) {
+  if (!canHear()) return;
+  const t = ac.currentTime, n = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
+  n.buffer = noiseBuf; f.type = 'lowpass';
+  f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(60, t + len);
+  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + len);
+  n.connect(f).connect(v).connect(out); n.start(t, Math.random() * .3, len);
+}
+const sfx = {
+  shoot: () => tone(880, 260, .09, .1, 'square'),
+  tink: () => tone(1500, 900, .05, .1),
+  enemy: () => tone(210, 90, .16, .2, 'square'),
+  boost: () => { noise(.7, .5, 3200); tone(90, 300, .5, .25, 'sawtooth'); },
+  boom: () => { noise(.5, .6, 1400); tone(140, 40, .4, .5, 'sine'); },
+  bigBoom: () => { noise(1.1, .9, 2200); tone(110, 28, .9, .7, 'sine'); },
+  hurt: () => { noise(.2, .4, 900); tone(320, 90, .25, .25, 'sawtooth'); },
+  up: () => { tone(420, 1100, .28, .25, 'sine'); },
+  home: n => { const f = 392 * 2 ** (n % 8 / 6); tone(f, f, .2, .3); tone(f * 1.5, f * 1.5, .25, .2, 'triangle', .08); },
+  fix: () => tone(600, 900, .1, .14, 'sine'),
+  win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, .35, .28, 'triangle', i * .11)),
+};
+
+// ---------- The world ----------
+let state = 'title', time = 0, last = 0;
+let mission, place, L, people, tanks, shots, shells, bits, houses, ship, wings, spares, cam, shake, need, got, reinforce, winTimer, respawn;
+const PAD = 200, PAD_HALF = 95;
+
+// Height of the land at x. The base on the left is flat.
+function land(x) {
+  const k = clamp((x - 340) / 260, 0, 1), s = k * k * (3 - 2 * k);
+  return -s * (26 + 17 * Math.sin(x / 171 + mission) + 9 * Math.sin(x / 73 + mission * 2));
+}
+
+let personId = 0;
+const newPerson = x => ({ x, y: land(x), mode: 'wait', shirt: SHIRTS[personId % SHIRTS.length], skin: SKINS[personId++ % SKINS.length], ph: rand(0, 9), t: 0 });
+function newTank(kind, x) {
+  const k = TANKS[kind];
+  return { kind, x, home: x, dir: -1, hp: k.hp, max: k.hp, aim: -2.4, cool: rand(.1, .5), warn: 0, hit: 0, roll: 0,
+    rider: kind === 'cage' ? newPerson(x) : null };
+}
+function newShip() {
+  const s = SHIPS[save.ship];
+  return { kind: save.ship, x: PAD, y: -110, vx: 0, vy: 0, face: 1, tilt: 0, hearts: s.hearts, safe: 2, cool: 0, aboard: [], unload: 0, fix: 0, beam: 0, fuel: 1, boost: false };
+}
+
+function build(n) {
+  mission = n; place = PLACES[(n - 1) % PLACES.length];
+  L = Math.min(2000 + n * 260, 4200);
+  people = []; tanks = []; shots = []; shells = []; bits = []; houses = [];
+  const groups = Math.min(2 + Math.ceil(n / 2), 6);
+  const total = Math.min(5 + n, 15);
+  for (let i = 0; i < groups; i++) {
+    const x = 800 + (L - 1000) * (groups === 1 ? .5 : i / (groups - 1));
+    houses.push({ x, kind: i % 3 });
+    const count = Math.floor(total / groups) + (i < total % groups ? 1 : 0);
+    for (let j = 0; j < count; j++) people.push(newPerson(x + 58 + j * 24));
+  }
+  const add = (kind, count) => {
+    for (let i = 0; i < count; i++) tanks.push(newTank(kind, 980 + (L - 1080) * ((i + .5) / count) + rand(-70, 70)));
+  };
+  add('small', Math.min(2 + n, 8));
+  if (n >= 2) add('cage', Math.min(1 + Math.floor(n / 4), 3));
+  if (n >= 3) add('rocket', Math.min(Math.floor(n / 2), 5));
+  if (n % 3 === 0) tanks.push(newTank('boss', L - 260));
+  need = people.length + tanks.filter(t => t.rider).length;
+  got = 0; shake = 0; reinforce = 16; winTimer = 0; respawn = 0;
+  ship = newShip(); ship.safe = 0; spares = 2;
+  // Friends join later missions, flying the ships you didn't pick.
+  wings = [0, 1, 2].filter(k => k !== save.ship).slice(0, n >= 4 ? 2 : n >= 2 ? 1 : 0)
+    .map((kind, i) => ({ kind, x: PAD - 60 - i * 50, y: -150 - i * 50, vx: 0, vy: 0, face: 1, tilt: 0, cool: i * .1, slot: i }));
+  cam = 0;
+}
+
+// ---------- Input ----------
+const keys = new Set();
+let stick = null;
+const thumbs = new Map(); // right-hand touches: each can fire, boost, or both by sliding from one to the other
+const STICK_R = 52;
+const fireSpot = () => {
+  const c = getComputedStyle(probe);
+  return { x: W - 72 - parseFloat(c.paddingRight), y: H - 78 - parseFloat(c.paddingBottom), r: 46 };
+};
+const boostSpot = () => { const f = fireSpot(); return { x: f.x - 78, y: f.y - 48, r: 34 }; };
+const onBoost = e => { const b = boostSpot(); return Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r + 8; };
+const firing = () => keys.has('Space') || [...thumbs.values()].some(t => t.fire);
+const boostHeld = () => keys.has('ShiftLeft') || keys.has('ShiftRight') || [...thumbs.values()].some(t => t.boost);
+const probe = document.createElement('div');
+probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:0 var(--sr) var(--sb) var(--sl)';
+document.body.append(probe);
+
+cv.addEventListener('pointerdown', e => {
+  wakeAudio();
+  if (state !== 'play') return;
+  e.preventDefault();
+  try { cv.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+  if (onBoost(e)) thumbs.set(e.pointerId, { boost: true, fire: false });
+  else if (e.clientX > W * .58) thumbs.set(e.pointerId, { boost: false, fire: true });
+  else if (!stick) stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 };
+});
+cv.addEventListener('pointermove', e => {
+  const thumb = thumbs.get(e.pointerId);
+  if (thumb) { thumb.boost = onBoost(e); if (!thumb.boost) thumb.fire = true; }
+  if (!stick || e.pointerId !== stick.id) return;
+  let dx = e.clientX - stick.x0, dy = e.clientY - stick.y0;
+  const d = Math.hypot(dx, dy);
+  // The stick follows a thumb that slides too far, so turning back is always quick.
+  if (d > STICK_R) {
+    stick.x0 += dx * (1 - STICK_R / d); stick.y0 += dy * (1 - STICK_R / d);
+    dx *= STICK_R / d; dy *= STICK_R / d;
+  }
+  stick.x = dx / STICK_R; stick.y = dy / STICK_R;
+});
+const lift = e => {
+  if (stick && e.pointerId === stick.id) stick = null;
+  thumbs.delete(e.pointerId);
+};
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(type, lift);
+const letGo = () => { stick = null; thumbs.clear(); keys.clear(); };
+
+const FLY = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'ShiftLeft', 'ShiftRight'];
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
+    if (state === 'play') pause(); else if (state === 'pause') resume();
+  } else if (state === 'play' && FLY.includes(e.code)) { e.preventDefault(); wakeAudio(); keys.add(e.code); }
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', letGo);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+for (const type of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(type, e => e.preventDefault());
+
+function steer() {
+  const on = (...k) => k.some(c => keys.has(c)) ? 1 : 0;
+  let x = on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'), y = on('ArrowDown', 'KeyS') - on('ArrowUp', 'KeyW');
+  if (stick) { x = stick.x; y = stick.y; }
+  const d = Math.hypot(x, y);
+  if (d < .12) return [0, 0];
+  return d > 1 ? [x / d, y / d] : [x, y];
+}
+
+// ---------- Tips ----------
+let tipUntil = 0, lesson = 0;
+function say(text, secs = 3) { $('tip').textContent = text; $('tip').classList.add('on'); tipUntil = time + secs; }
+const touch = matchMedia('(pointer: coarse)').matches;
+const rocketTip = () => (touch ? 'Hold BOOST' : 'Hold Shift') + ' to rocket back to the base on the left';
+const LESSONS = [
+  [() => ship.x > 420, () => touch ? 'Drag your left thumb to fly right' : 'Fly right with the arrow keys'],
+  [() => ship.aboard.length > 0 || got > 0, () => 'Fly low over people to beam them up'],
+  [() => got > 0, () => ship.aboard.length >= SHIPS[ship.kind].seats ? 'Full! ' + rocketTip() : rocketTip()],
+];
+function teach() {
+  if (mission !== 1 || lesson >= LESSONS.length || time < tipUntil) return;
+  if (LESSONS[lesson][0]()) { lesson++; return; }
+  const near = tanks.some(t => Math.abs(t.x - ship.x) < viewW * .6);
+  if (lesson === 1 && near) say(touch ? 'Hold FIRE to shoot. Your ship aims for you' : 'Hold Space to shoot. Your ship aims for you', .4);
+  else say(LESSONS[lesson][1](), .4);
+}
+
+// ---------- Rules ----------
+const onScreen = (x, pad = 0) => x > cam - pad && x < cam + viewW + pad;
+
+function target(from) {
+  let best = null, bd = 340;
+  for (const m of shells) if (m.homing) {
+    const d = Math.hypot(m.x - from.x, m.y - from.y);
+    if (d < 190 && d < bd) { bd = d; best = { x: m.x, y: m.y }; }
+  }
+  if (best) return best;
+  for (const t of tanks) {
+    if (!onScreen(t.x, 20)) continue;
+    const y = land(t.x) - TANKS[t.kind].h * .5, d = Math.hypot(t.x - from.x, y - from.y);
+    if (d < bd) { bd = d; best = { x: t.x + t.vx * d / 640, y }; }
+  }
+  return best;
+}
+function shoot(from, small) {
+  const t = target(from);
+  const a = t ? Math.atan2(t.y - from.y - 8, t.x - from.x) : from.face > 0 ? .22 : Math.PI - .22;
+  if (t && Math.abs(t.x - from.x) > 20) from.face = Math.sign(t.x - from.x);
+  shots.push({ x: from.x + Math.cos(a) * 34, y: from.y + 8 + Math.sin(a) * 20, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640, life: .8, small });
+}
+function burst(x, y, colors, n, power) {
+  for (let i = 0; i < n && bits.length < 260; i++) {
+    const a = rand(0, TAU), v = rand(.2, 1) * power;
+    bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - power * .4, r: rand(2, 7), c: pick(colors), life: rand(.4, 1.1), spin: rand(-9, 9), a: 0, sq: Math.random() < .5 });
+  }
+}
+const jolt = n => { if (!calm) shake = Math.max(shake, n); };
+
+function wreck(t) {
+  const k = TANKS[t.kind], y = land(t.x) - k.h / 2;
+  burst(t.x, y, [k.color, k.dark, '#fff4d9', '#ff8a3c', '#2b1426'], t.kind === 'boss' ? 90 : 26, t.kind === 'boss' ? 420 : 260);
+  t.kind === 'boss' ? sfx.bigBoom() : sfx.boom();
+  jolt(t.kind === 'boss' ? 16 : 6);
+  if (t.rider) { const p = t.rider; p.x = t.x; p.y = y - 20; p.vy = -170; p.mode = 'fall'; people.push(p); }
+}
+function hurt() {
+  if (ship.safe > 0 || respawn || winTimer) return;
+  ship.hearts--; ship.safe = 1.3; jolt(9); sfx.hurt();
+  burst(ship.x, ship.y, ['#fff4d9', '#ff8a3c'], 10, 200);
+  if (ship.hearts > 0) return;
+  burst(ship.x, ship.y, [SHIPS[ship.kind].color, '#fff4d9', '#ff8a3c', '#2b1426'], 50, 340);
+  sfx.bigBoom(); jolt(14);
+  // Nobody gets hurt: everyone aboard floats down to wait for the next ship.
+  ship.aboard.forEach((p, i) => {
+    p.mode = 'fall'; p.x = clamp(ship.x + (i - (ship.aboard.length - 1) / 2) * 26, 420, L - 40); p.y = ship.y; p.vy = -90 - i * 14;
+    people.push(p);
+  });
+  const dropped = ship.aboard.length; ship.aboard = [];
+  respawn = 2;
+  if (spares) say(dropped ? 'Everyone bailed out! A new ship is coming' : spares > 1 ? 'A new ship is coming' : 'Your last ship is coming', 2.4);
+}
+
+function update(dt) {
+  time += dt;
+  if (time > tipUntil) $('tip').classList.remove('on');
+  shake = Math.max(0, shake - dt * 30);
+
+  const kind = SHIPS[ship.kind];
+  if (respawn) {
+    respawn -= dt;
+    if (respawn <= 0) {
+      respawn = 0;
+      if (!spares) return lose();
+      spares--; const old = ship; ship = newShip(); ship.kind = old.kind;
+    }
+  } else {
+    let [sx, sy] = steer();
+    // Rocket boosters: about two seconds of fuel that refills by itself. An empty tank needs a moment first.
+    const hot = boostHeld() && ship.fuel > (ship.boost ? 0 : .2);
+    if (hot && !ship.boost) { sfx.boost(); jolt(4); }
+    ship.boost = hot;
+    ship.fuel = clamp(ship.fuel + (hot ? -dt / 2 : dt / 3), 0, 1);
+    if (hot) {
+      const d = Math.hypot(sx, sy);
+      if (d) { sx *= 2 / d; sy *= 1.5 / d; } else sx = ship.face * 2;
+      for (const s of [ship, ...wings]) if (Math.random() < dt * 45) {
+        bits.push({ x: s.x - s.face * 52, y: s.y + rand(-3, 14), vx: -s.face * rand(40, 130), vy: rand(-20, 20), r: rand(4, 9), c: pick(['#ff8a3c', '#ffd35c', '#fff4d9']), life: rand(.25, .55), spin: 0, a: 0, soft: true });
+      }
+    }
+    const ease = 1 - Math.exp(-dt * 6.5);
+    ship.vx += (sx * kind.speed - ship.vx) * ease;
+    ship.vy += (sy * kind.speed * .85 - ship.vy) * ease;
+    ship.x = clamp(ship.x + ship.vx * dt, 30, L - 30);
+    const low = land(ship.x) - 40, high = Math.max(skyTop + (H > W ? 135 : 105), -640);
+    ship.y = clamp(ship.y + ship.vy * dt, high, low);
+    if (Math.abs(sx) > .2) ship.face = Math.sign(sx);
+    ship.tilt += (clamp(ship.vx / kind.speed * .28, -.38, .38) - ship.tilt) * ease;
+    ship.safe = Math.max(0, ship.safe - dt); ship.cool -= dt;
+    const shooting = firing();
+    if (shooting && ship.cool <= 0) { ship.cool = .17; shoot(ship); sfx.shoot(); }
+    for (const w of wings) if (shooting && (w.cool -= dt) <= 0) { w.cool = .6; shoot(w, true); }
+
+    // Beam people up
+    const room = kind.seats - ship.aboard.length - people.filter(p => p.mode === 'beam').length;
+    const lowEnough = land(ship.x) - ship.y < 175;
+    ship.beam = Math.max(0, ship.beam - dt);
+    if (lowEnough) {
+      let left = room;
+      for (const p of people) if (p.mode === 'wait' && Math.abs(p.x - ship.x) < 48) {
+        if (left-- > 0) { p.mode = 'beam'; p.t = 0; p.x0 = p.x; p.y0 = p.y; sfx.up(); }
+        else if (time > tipUntil) say('Full! Take them back to the base', 1.6);
+      }
+    }
+    // Drop people off and patch up at the base
+    if (Math.abs(ship.x - PAD) < PAD_HALF && ship.y > -190) {
+      ship.unload -= dt; ship.fix -= dt;
+      if (ship.aboard.length) {
+        ship.beam = .2;
+        if (ship.unload <= 0) {
+          ship.unload = .24;
+          const p = ship.aboard.pop();
+          p.mode = 'land'; p.x = ship.x + rand(-14, 14); p.y = ship.y + 20; p.spot = 40 + (got % 8) * 17 + Math.floor(got / 8) * 7;
+          people.push(p); got++; save.saved++; sfx.home(got);
+          if (got >= need) { winTimer = 2.6; save.mission = Math.max(save.mission, mission + 1); sfx.win(); say('Everyone is home!', 3); shells = []; }
+          store();
+        }
+      } else if (ship.hearts < kind.hearts && ship.fix <= 0) { ship.hearts++; ship.fix = .55; sfx.fix(); }
+    }
+  }
+
+  // Friends fly in formation
+  for (const w of wings) {
+    const lead = respawn ? { x: PAD, y: -140, face: 1 } : ship, side = w.slot ? 1 : -1;
+    const tx = lead.x - lead.face * (74 + w.slot * 34), ty = Math.min(lead.y + side * -46 + Math.sin(time * 2 + w.slot) * 7, land(w.x) - 52);
+    const nx = w.x + (tx - w.x) * (1 - Math.exp(-dt * (ship.boost ? 7 : 3))), ny = w.y + (ty - w.y) * (1 - Math.exp(-dt * 3));
+    w.tilt = clamp((nx - w.x) / dt / 900, -.3, .3);
+    if (!firing()) w.face = lead.face;
+    w.x = nx; w.y = ny;
+  }
+
+  for (const p of people) {
+    p.t += dt;
+    if (p.mode === 'wait') {
+      const d = ship.x - p.x;
+      p.run = 0;
+      if (!respawn && Math.abs(d) < 150 && Math.abs(d) > 12 && land(p.x) - ship.y < 230 && ship.aboard.length < kind.seats) {
+        p.run = Math.sign(d); p.x += p.run * 34 * dt;
+      }
+      p.y = land(p.x);
+    } else if (p.mode === 'beam') {
+      ship.beam = .15;
+      const k = p.t / .5;
+      p.x = p.x0 + (ship.x - p.x0) * k; p.y = p.y0 + (ship.y + 10 - p.y0) * k * k;
+      if (respawn) { p.mode = 'fall'; p.vy = 0; }
+      else if (k >= 1) { p.mode = 'aboard'; ship.aboard.push(p); }
+    } else if (p.mode === 'fall') {
+      p.vy = Math.min(p.vy + 260 * dt, 62); p.y += p.vy * dt;
+      p.x = clamp(p.x, 420, L - 30);
+      if (p.y >= land(p.x)) p.mode = 'wait';
+    } else if (p.mode === 'land') {
+      p.y = Math.min(0, p.y + 260 * dt);
+      if (p.y === 0) p.mode = 'home';
+    } else if (p.mode === 'home') {
+      const d = p.spot - p.x; p.run = Math.abs(d) > 3 ? Math.sign(d) : 0; p.x += p.run * 60 * dt;
+    }
+  }
+  people = people.filter(p => p.mode !== 'aboard');
+
+  for (const t of tanks) {
+    const k = TANKS[t.kind], dx = ship.x - t.x, near = !respawn && Math.abs(dx) < 520;
+    t.hit = Math.max(0, t.hit - dt);
+    let want = 0;
+    if (near && t.kind !== 'cage') { if (Math.abs(dx) > 150) want = Math.sign(dx); }
+    else {
+      if (t.x < t.home - 110) t.dir = 1; if (t.x > t.home + 110) t.dir = -1;
+      want = t.dir;
+    }
+    t.vx = t.warn > 0 ? 0 : want * k.speed;
+    const nx = t.x + t.vx * dt;
+    if (nx > 520 && nx < L - 30) { t.x = nx; t.roll += t.vx * dt; } else { t.vx = 0; t.dir *= -1; }
+    const muzzleY = land(t.x) - k.h * .72;
+    if (near) {
+      // Later tanks aim a little ahead of a moving ship.
+      const ahead = clamp(mission * .08 - .08, 0, .5);
+      const a = Math.atan2(ship.y + ship.vy * ahead - muzzleY, dx + ship.vx * ahead), up = clamp(a > Math.PI / 2 ? a - TAU : a, -Math.PI + .12, -.12);
+      t.aim += (up - t.aim) * (1 - Math.exp(-dt * 5));
+    }
+    // Tanks only fire from on screen, and their barrel glows first, so every shot can be dodged.
+    if (near && onScreen(t.x, -20) && !winTimer && Math.abs(ship.x - PAD) > PAD_HALF) {
+      if (t.warn > 0) {
+        t.warn -= dt;
+        if (t.warn <= 0) {
+          t.warn = 0; t.cool = k.wait * Math.max(.55, 1.1 - mission * .06) * rand(.85, 1.2);
+          const reach = k.w * .55, ox = t.x + Math.cos(t.aim) * reach, oy = muzzleY + Math.sin(t.aim) * reach;
+          const speed = Math.min(165 + mission * 11, 270);
+          const spread = t.kind === 'boss' ? [-.3, 0, .3] : [0];
+          for (const s of spread) {
+            const v = t.kind === 'rocket' ? 150 : speed, a = t.aim + s;
+            shells.push({ x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, homing: t.kind === 'rocket', life: t.kind === 'rocket' ? 4 : 5 });
+          }
+          sfx.enemy();
+        }
+      } else if ((t.cool -= dt) <= 0) t.warn = .55;
+    } else t.warn = 0;
+    if (!respawn && Math.abs(dx) < k.w / 2 + 22 && ship.y > land(t.x) - k.h - 14) { hurt(); ship.vy = -260; }
+  }
+
+  for (const s of shots) {
+    s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+    if (s.y > land(s.x)) { s.life = 0; burst(s.x, s.y, [place.top, '#fff4d9'], 2, 70); continue; }
+    for (const m of shells) if (m.homing && Math.hypot(m.x - s.x, m.y - s.y) < 18) { m.life = 0; s.life = 0; burst(m.x, m.y, ['#ff8a3c', '#fff4d9'], 10, 150); sfx.boom(); }
+    if (s.life > 0) for (const t of tanks) {
+      const k = TANKS[t.kind], top = land(t.x) - k.h;
+      if (t.hp > 0 && Math.abs(s.x - t.x) < k.w / 2 + 4 && s.y > top - 4) {
+        s.life = 0; t.hp -= 1; t.hit = .05; sfx.tink(); burst(s.x, s.y, [k.color, '#fff4d9'], 3, 110);
+        if (t.hp <= 0) wreck(t);
+        break;
+      }
+    }
+  }
+  shots = shots.filter(s => s.life > 0); tanks = tanks.filter(t => t.hp > 0);
+
+  for (const m of shells) {
+    if (m.homing && !respawn) {
+      const a = Math.atan2(m.vy, m.vx); let d = Math.atan2(ship.y - m.y, ship.x - m.x) - a;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      const n = a + clamp(d, -1.5 * dt, 1.5 * dt); m.vx = Math.cos(n) * 150; m.vy = Math.sin(n) * 150;
+      if (Math.random() < dt * 30) bits.push({ x: m.x, y: m.y, vx: 0, vy: -8, r: 4, c: '#fff4d9', life: .4, spin: 0, a: 0, soft: true });
+    }
+    m.x += m.vx * dt; m.y += m.vy * dt; m.life -= dt;
+    if (m.y > land(m.x) || m.y < skyTop - 40) m.life = 0;
+    if (!respawn && ((m.x - ship.x) / 40) ** 2 + ((m.y - ship.y) / 24) ** 2 < 1) { m.life = 0; hurt(); }
+  }
+  shells = shells.filter(m => m.life > 0);
+  moveBits(dt);
+
+  // Now and then another tank rolls in from the far end
+  if ((reinforce -= dt) <= 0 && !winTimer) {
+    reinforce = Math.max(11, 20 - mission);
+    const x = L - 40;
+    if (!onScreen(x, 60) && tanks.length < Math.min(2 + mission, 9)) {
+      const t = newTank(mission >= 3 && Math.random() < .35 ? 'rocket' : 'small', x);
+      t.home = rand(900, L - 300); tanks.push(t);
+    }
+  }
+
+  const goal = clamp((respawn ? (respawn > 1 ? ship.x : PAD) : ship.x + ship.face * viewW * .1) - viewW / 2, -30, Math.max(-30, L + 30 - viewW));
+  cam += (goal - cam) * (1 - Math.exp(-dt * 3.2));
+  teach();
+
+  if (winTimer) {
+    if (Math.random() < dt * 5) burst(cam + rand(.1, .9) * viewW, skyTop * rand(.35, .8), SHIRTS, 22, 220);
+    if ((winTimer -= dt) <= 0) win();
+  }
+}
+function moveBits(dt) {
+  for (const b of bits) {
+    b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.spin * dt;
+    if (!b.soft) b.vy += 420 * dt;
+    const l = land(b.x); if (b.y > l) { b.y = l; b.vy *= -.35; b.vx *= .6; }
+  }
+  bits = bits.filter(b => b.life > 0);
+}
+
+// ---------- Drawing ----------
+const box = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+const disc = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
+const poly = (c, pts) => { c.beginPath(); for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); c.fill(); };
+const hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+
+function ridge(x, layer) {
+  const w = layer ? 150 : 210, i = Math.floor(x / w), f = x / w - i;
+  const a = hash(i + layer * 50 + 3), b = hash(i + 1 + layer * 50 + 3), base = layer ? 60 : 120, amp = layer ? 90 : 130;
+  if (place.shape === 'mesa') { const e = clamp((f - .38) / .24, 0, 1); return base + amp * (a + (b - a) * e); }
+  if (place.shape === 'peak') return base + amp * (f < .5 ? a * .4 + (1 - a * .4) * f * 2 * (.6 + b * .4) : b * .4 + ((.6 + b * .4) - b * .4) * (1 - f) * 2);
+  if (place.shape === 'city') { const j = Math.floor(x / (w * .28)); return base * .8 + amp * hash(j + layer * 90); }
+  const e = f * f * (3 - 2 * f); return base + amp * (a + (b - a) * e) + 9 * Math.abs(Math.sin(x / 17));
+}
+function drawRidge(layer, drift, color) {
+  g.fillStyle = color; g.beginPath(); g.moveTo(0, 60);
+  const tall = state === 'title' ? .62 : 1; // leaves clear sky behind the title
+  const step = place.shape === 'city' ? 3 : 7;
+  for (let x = 0; x <= viewW + step; x += step) g.lineTo(x, -tall * ridge(x + cam * drift + 5000, layer));
+  g.lineTo(viewW + 10, 60); g.fill();
+}
+
+function drawPerson(c, p) {
+  const swing = Math.sin(time * 9 + p.ph), walking = p.run;
+  c.save(); c.translate(p.x, p.y);
+  if (p.mode === 'home' && !p.run) c.translate(0, -Math.abs(Math.sin(time * 5 + p.ph)) * 6);
+  if (p.mode === 'beam') c.rotate(p.t * 7);
+  if (p.mode === 'fall' && p.vy > 0) {
+    c.fillStyle = p.shirt; c.beginPath(); c.arc(0, -42, 19, Math.PI, 0); c.fill();
+    c.strokeStyle = '#fff4d9'; c.lineWidth = 1; c.beginPath(); c.moveTo(-18, -42); c.lineTo(0, -16); c.lineTo(18, -42); c.stroke();
+  }
+  c.lineCap = 'round'; c.lineWidth = 3.4; c.strokeStyle = '#2b1426';
+  const leg = walking ? swing * 4 : 2.6;
+  c.beginPath(); c.moveTo(0, -9); c.lineTo(-leg, -1); c.moveTo(0, -9); c.lineTo(leg, -1); c.stroke();
+  c.strokeStyle = p.skin; c.lineWidth = 2.8;
+  c.beginPath(); c.moveTo(-3, -16); c.lineTo(-8, -23 - swing * 2.4); c.moveTo(3, -16); c.lineTo(8, -23 + swing * 2.4); c.stroke();
+  c.fillStyle = p.shirt; box(c, -4.5, -19, 9, 11, 3);
+  c.fillStyle = p.skin; disc(c, 0, -23.5, 4.6);
+  c.fillStyle = '#2b1426'; c.beginPath(); c.arc(0, -24.5, 4.7, Math.PI, 0); c.fill();
+  c.restore();
+}
+
+// Ships are drawn facing right. The windows show who is aboard.
+const PODS = [[[-30, -9], [-26, 11]], [[-24, -7], [-22, 14]], [[-34, -13], [-28, 15]]];
+function drawShip(c, kind, aboard = [], boost = false) {
+  const s = SHIPS[kind], cream = '#fff4d9', shade = '#e2c9a4', ink = '#2b1426';
+  const windows = (x, y, gap, r) => {
+    for (let i = 0; i < s.seats; i++) {
+      const p = aboard[i], wx = x + i * gap;
+      c.fillStyle = ink; disc(c, wx, y, r);
+      if (p) { c.save(); c.beginPath(); c.arc(wx, y, r - .8, 0, TAU); c.clip(); c.fillStyle = '#ffe58a'; c.fillRect(wx - r, y - r, r * 2, r * 2);
+        c.fillStyle = p.shirt; disc(c, wx, y + r, r * .8); c.fillStyle = p.skin; disc(c, wx, y - r * .05, r * .52); c.restore(); }
+    }
+  };
+  const flame = 8 + Math.sin(time * 40) * 3;
+  // Twin rocket boosters, strapped on above and below
+  for (const [x, y] of PODS[kind]) {
+    const f = (boost ? 44 : 9) + Math.sin(time * 47 + y) * (boost ? 9 : 2), h = boost ? 7 : 4;
+    const plume = (len, half, color) => { c.fillStyle = color; c.beginPath(); c.moveTo(x - 14, y - half); c.quadraticCurveTo(x - 14 - len * .5, y - half, x - 14 - len, y); c.quadraticCurveTo(x - 14 - len * .5, y + half, x - 14, y + half); c.fill(); };
+    plume(f, h, '#ff6a2b'); plume(f * .68, h * .66, '#ffd35c'); plume(f * .36, h * .36, '#ffffff');
+    c.fillStyle = ink; poly(c, [x - 16, y - 7, x - 8, y - 4, x - 8, y + 4, x - 16, y + 7]);
+    c.fillStyle = '#f5b72e'; box(c, x - 10, y - 5.5, 27, 11, 5.5);
+    c.fillStyle = s.color; c.fillRect(x - 3, y - 5.5, 5, 11);
+  }
+  if (kind === 0) {
+    c.fillStyle = '#ff8a3c'; poly(c, [-34, -5, -36 - flame, 0, -34, 5]);
+    c.fillStyle = s.color; poly(c, [-36, -22, -24, -22, -8, -4, -34, -4]);
+    c.fillStyle = cream; c.beginPath(); c.moveTo(-36, -7); c.quadraticCurveTo(8, -17, 48, 3); c.quadraticCurveTo(10, 13, -34, 9); c.closePath(); c.fill();
+    c.fillStyle = s.color; poly(c, [-20, 5, 12, 5, -14, 17, -30, 17]);
+    poly(c, [36, -3, 48, 3, 34, 6]);
+    windows(-17, -1, 13, 5);
+  } else if (kind === 1) {
+    c.fillStyle = '#ff8a3c'; poly(c, [-31, 0, -34 - flame, 5, -31, 10]);
+    c.fillStyle = 'rgba(190,240,240,.75)'; c.beginPath(); c.arc(4, -4, 21, Math.PI, 0); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.ellipse(-4, -15, 6, 3, -.6, 0, TAU); c.fill();
+    c.fillStyle = s.color; poly(c, [-36, -16, -26, -16, -18, 2, -34, 4]);
+    c.fillStyle = cream; c.beginPath(); c.ellipse(2, 5, 38, 13, 0, 0, TAU); c.fill();
+    c.fillStyle = s.color; c.beginPath(); c.ellipse(2, 9, 34, 9, 0, 0, Math.PI); c.fill();
+    windows(-16, 3, 12.5, 4.8);
+  } else {
+    c.fillStyle = '#ff8a3c'; poly(c, [-42, -5, -44 - flame, 1, -42, 7]);
+    c.fillStyle = s.color; poly(c, [-50, -23, -38, -20, -26, -4, -44, 1]);
+    c.fillStyle = cream; c.beginPath(); c.moveTo(-46, 2); c.bezierCurveTo(-30, -26, 46, -28, 48, 0); c.bezierCurveTo(47, 21, -22, 22, -46, 2); c.fill();
+    c.fillStyle = shade; c.beginPath(); c.moveTo(-34, 9); c.bezierCurveTo(-10, 22, 42, 20, 47, 5); c.bezierCurveTo(30, 13, -10, 14, -34, 9); c.fill();
+    c.fillStyle = s.color; poly(c, [-6, 9, 14, 9, 2, 22, -14, 22]);
+    c.fillStyle = ink; disc(c, 39, -4, 2.6);
+    windows(-27, -4, 11.5, 4.6);
+  }
+}
+function placeShip(s, size, aboard) {
+  g.save(); g.translate(s.x, s.y + Math.sin(time * 3 + s.kind) * 2.5); g.rotate(s.tilt); g.scale(s.face * size, size);
+  drawShip(g, s.kind, aboard, ship.boost && !respawn); g.restore();
+}
+function drawBeam(x, y) {
+  const low = land(x); if (low < y) return;
+  const pulse = 1 + Math.sin(time * 14) * .06;
+  g.fillStyle = 'rgba(255,240,150,.34)'; poly(g, [x - 12, y + 8, x + 12, y + 8, x + 48 * pulse, low, x - 48 * pulse, low]);
+  g.fillStyle = 'rgba(255,246,190,.4)'; poly(g, [x - 6, y + 8, x + 6, y + 8, x + 24 * pulse, low, x - 24 * pulse, low]);
+}
+function drawTank(t) {
+  const k = TANKS[t.kind], w = k.w, h = k.h, y = land(t.x), slope = Math.atan2(land(t.x + 20) - land(t.x - 20), 40);
+  const ink = '#2b1426', body = t.hit ? '#ffffff' : k.color, dark = t.hit ? '#ffffff' : k.dark;
+  g.save(); g.translate(t.x, y + 1); g.rotate(slope);
+  // barrel
+  g.save(); g.translate(0, -h * .72); g.rotate(t.aim - slope);
+  g.fillStyle = ink; const len = w * .55, th = h * .17; box(g, 0, -th / 2, len, th, 2);
+  if (t.warn > 0) { g.fillStyle = '#fff1a0'; disc(g, len, 0, th * (1.4 - t.warn)); }
+  g.restore();
+  if (t.kind === 'cage') {
+    g.save(); g.translate(0, -h * .5); drawPerson(g, { ...t.rider, x: 0, y: 0, run: 0 }); g.restore();
+    g.strokeStyle = ink; g.lineWidth = 2.4; g.beginPath();
+    for (let i = -2; i <= 2; i++) { g.moveTo(i * 8, -h * .5); g.lineTo(i * 8, -h - 6); }
+    g.moveTo(-19, -h - 6); g.lineTo(19, -h - 6); g.stroke();
+  } else {
+    g.fillStyle = dark; g.beginPath(); g.ellipse(0, -h * .66, w * .25, h * .32, 0, 0, TAU); g.fill();
+    // one grumpy robot eye
+    g.fillStyle = '#fff4d9'; disc(g, Math.cos(t.aim) * w * .06, -h * .74, h * .13);
+    g.fillStyle = ink; disc(g, Math.cos(t.aim) * w * .1, -h * .75, h * .065);
+  }
+  g.fillStyle = body; poly(g, [-w * .4, -h * .56, w * .4, -h * .56, w * .5, -h * .3, -w * .5, -h * .3]);
+  g.fillStyle = dark; g.fillRect(-w * .46, -h * .38, w * .92, h * .1);
+  if (t.kind === 'rocket') { g.fillStyle = '#fff4d9'; poly(g, [-w * .34, -h * .56, -w * .26, -h * .84, -w * .18, -h * .56]); poly(g, [w * .18, -h * .56, w * .26, -h * .84, w * .34, -h * .56]); }
+  g.fillStyle = ink; box(g, -w * .5, -h * .32, w, h * .32, h * .16);
+  const n = t.kind === 'boss' ? 5 : 4, r = h * .1;
+  for (let i = 0; i < n; i++) {
+    const wx = -w * .36 + i * w * .72 / (n - 1);
+    g.fillStyle = body; disc(g, wx, -h * .16, r);
+    g.fillStyle = ink; disc(g, wx + Math.cos(t.roll / r) * r * .5, -h * .16 + Math.sin(t.roll / r) * r * .5, r * .28);
+  }
+  g.restore();
+  if (t.hp < t.max) {
+    const bw = Math.min(w, 90), by = y - h - (t.kind === 'cage' ? 24 : 22) - (t.kind === 'boss' ? 14 : 0);
+    g.fillStyle = ink; box(g, t.x - bw / 2 - 2, by - 2, bw + 4, 8, 4);
+    g.fillStyle = '#fff4d9'; box(g, t.x - bw / 2, by, Math.max(4, bw * t.hp / t.max), 4, 2);
+  }
+}
+function drawHouse(h) {
+  const y = land(h.x) + 5, ink = '#2b1426';
+  g.save(); g.translate(h.x, y);
+  g.fillStyle = '#fff4d9'; g.fillRect(-32, -42, 64, 44);
+  g.fillStyle = ['#e8432e', '#3f63d6', '#12a69a'][h.kind];
+  if (h.kind === 1) g.fillRect(-37, -52, 74, 12); else poly(g, [-40, -42, 0, -72, 40, -42]);
+  g.fillStyle = ink; g.fillRect(-8, -24, 16, 26);
+  g.fillStyle = '#ffd35c'; g.fillRect(-26, -32, 12, 12); g.fillRect(14, -32, 12, 12);
+  g.restore();
+}
+function drawBase() {
+  const ink = '#2b1426';
+  g.fillStyle = '#fff4d9'; g.fillRect(-24, -64, 66, 66); g.fillStyle = '#12a69a'; box(g, -32, -76, 82, 14, 5);
+  g.fillStyle = '#e8432e'; g.fillRect(1, -52, 12, 30); g.fillRect(-8, -43, 30, 12);
+  g.fillStyle = ink; box(g, PAD - PAD_HALF, -5, PAD_HALF * 2, 12, 5);
+  for (let i = 0; i < 7; i++) { g.fillStyle = (Math.floor(time * 4) + i) % 3 ? '#8a5c33' : '#ffd35c'; disc(g, PAD - PAD_HALF + 14 + i * 27, 1, 3.5); }
+  g.fillStyle = ink; g.fillRect(PAD + PAD_HALF + 14, -86, 4, 88);
+  g.fillStyle = '#e8432e'; const f = PAD + PAD_HALF + 18, wv = Math.sin(time * 4) * 3;
+  g.beginPath(); g.moveTo(f, -86); g.quadraticCurveTo(f + 18, -90 + wv, f + 38, -84 - wv); g.lineTo(f + 38, -62 - wv); g.quadraticCurveTo(f + 18, -68 + wv, f, -64); g.fill();
+}
+
+function render() {
+  const px = dpr * S, sx = shake ? rand(-shake, shake) * .5 : 0, sy = shake ? rand(-shake, shake) * .5 : 0;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Flat bands of sky, like a screen print
+  const edges = [0, .3, .56, .78];
+  place.sky.forEach((c, i) => { g.fillStyle = c; g.fillRect(0, GY * edges[i], W, H); });
+  g.setTransform(px, 0, 0, px, 0, dpr * GY);
+  g.fillStyle = place.sun; disc(g, viewW * .7 - cam * .03, skyTop * (state === 'title' ? .4 : .52), 46);
+  drawRidge(0, .15, place.far); drawRidge(1, .4, place.mid);
+
+  g.translate(-cam + sx, sy);
+  const a = cam - 30, b = cam + viewW + 30, deep = (H - GY) / S + 30;
+  for (const h of houses) if (onScreen(h.x, 60)) drawHouse(h);
+  if (cam < 420) drawBase();
+  const ground = (drop, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(a, deep); for (let x = a; x <= b + 9; x += 9) g.lineTo(x, land(x) + drop); g.lineTo(b + 9, deep); g.fill(); };
+  ground(2, place.top); ground(11, place.ground); ground(62, place.earth);
+
+  const flying = !respawn;
+  if (flying && ship.beam > 0) drawBeam(ship.x, ship.y);
+  for (const p of people) if (onScreen(p.x, 40)) drawPerson(g, p);
+  for (const t of tanks) if (onScreen(t.x, 100)) drawTank(t);
+  for (const w of wings) placeShip(w, .68);
+  if (flying) {
+    if (ship.safe > 0 && state === 'play' && Math.floor(time * 12) % 2) g.globalAlpha = .45;
+    placeShip(ship, 1, ship.aboard); g.globalAlpha = 1;
+  }
+
+  if (state === 'play' && !touch && flying && ship.fuel < 1) {
+    g.fillStyle = '#2b1426'; box(g, ship.x - 24, ship.y + 30, 48, 8, 4); g.fillStyle = '#ffb02e'; box(g, ship.x - 22, ship.y + 32, Math.max(2, 44 * ship.fuel), 4, 2);
+  }
+  g.lineCap = 'round';
+  for (const s of shots) {
+    g.strokeStyle = '#2b1426'; g.lineWidth = s.small ? 5 : 7; g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x - s.vx * .024, s.y - s.vy * .024); g.stroke();
+    g.strokeStyle = '#fff1a0'; g.lineWidth = s.small ? 2.4 : 4; g.stroke();
+  }
+  for (const m of shells) {
+    if (m.homing) {
+      g.save(); g.translate(m.x, m.y); g.rotate(Math.atan2(m.vy, m.vx));
+      g.fillStyle = '#2b1426'; box(g, -14, -6.5, 28, 13, 6); g.fillStyle = '#ff5f8f'; box(g, -11, -4, 22, 8, 4); g.fillStyle = '#fff4d9'; disc(g, 7, 0, 3.5); g.restore();
+    } else { g.fillStyle = '#2b1426'; disc(g, m.x, m.y, 9); g.fillStyle = '#ff6a2b'; disc(g, m.x, m.y, 6.5); g.fillStyle = '#fff1a0'; disc(g, m.x, m.y, 3); }
+  }
+  for (const b of bits) {
+    const r = b.r * Math.min(1, b.life * 2.5); g.fillStyle = b.c;
+    if (b.sq) { g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.fillRect(-r, -r, r * 2, r * 2); g.restore(); } else disc(g, b.x, b.y, r);
+  }
+
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (state === 'play' && touch) drawControls();
+}
+function drawControls() {
+  const f = fireSpot(), b = boostSpot(), pressed = firing();
+  g.fillStyle = pressed ? '#ff6a4f' : '#e8432e'; g.strokeStyle = '#fff4d9'; g.lineWidth = 3;
+  g.beginPath(); g.arc(f.x, f.y, f.r - (pressed ? 3 : 0), 0, TAU); g.fill(); g.stroke();
+  g.fillStyle = '#fff4d9'; g.font = '800 20px Futura,"Avenir Next",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('FIRE', f.x, f.y + 1);
+  // The ring around BOOST is its fuel
+  g.fillStyle = '#2b1426'; disc(g, b.x, b.y, b.r);
+  g.lineWidth = 6; g.strokeStyle = '#6b4a5e'; g.beginPath(); g.arc(b.x, b.y, b.r - 3, 0, TAU); g.stroke();
+  g.strokeStyle = ship.fuel > .2 || ship.boost ? '#ffb02e' : '#e8432e'; g.beginPath(); g.arc(b.x, b.y, b.r - 3, -Math.PI / 2, -Math.PI / 2 + TAU * ship.fuel); g.stroke();
+  g.fillStyle = ship.boost ? '#ffd35c' : '#fff4d9'; g.font = '800 13px Futura,"Avenir Next",system-ui,sans-serif'; g.fillText('BOOST', b.x, b.y + 1);
+  g.strokeStyle = '#fff4d9'; g.lineWidth = 3;
+  const x = stick ? stick.x0 : 92 + (W - f.x - 72), y = stick ? stick.y0 : f.y;
+  g.globalAlpha = stick ? .9 : .6; g.fillStyle = 'rgba(43,20,38,.45)'; g.beginPath(); g.arc(x, y, STICK_R, 0, TAU); g.fill(); g.stroke();
+  g.fillStyle = '#fff4d9'; disc(g, x + (stick ? stick.x : 0) * STICK_R * .75, y + (stick ? stick.y : 0) * STICK_R * .75, 20);
+  g.globalAlpha = 1;
+}
+
+let hudSeen = '';
+function drawHud() {
+  const s = SHIPS[ship.kind], key = [ship.hearts, ship.aboard.length, got, spares, need].join();
+  if (key !== hudSeen) {
+    hudSeen = key;
+    $('hearts').innerHTML = Array.from({ length: s.hearts }, (_, i) => `<i${i < ship.hearts ? ' class="on"' : ''}></i>`).join('');
+    $('hearts').setAttribute('aria-label', `${ship.hearts} of ${s.hearts} shields`);
+    $('seats').textContent = `Aboard ${ship.aboard.length}/${s.seats}`;
+    $('saved').textContent = `Home ${got}/${need}`;
+  }
+  const m = $('map'), c = m.getContext('2d'), w = m.width / dpr, at = x => 4 + x / L * (w - 8);
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, 16);
+  c.fillStyle = '#6b4a5e'; box(c, 0, 7, w, 3, 1.5);
+  c.fillStyle = '#12a69a'; c.fillRect(at(PAD) - 6, 3, 12, 11);
+  for (const t of tanks) { c.fillStyle = t.rider ? '#fff4d9' : '#f5b72e'; const r = t.kind === 'boss' ? 5 : 3; c.fillRect(at(t.x) - r, 10 - r, r * 2, r + 2); }
+  for (const p of people) if (p.mode === 'wait' || p.mode === 'fall') { c.fillStyle = '#fff4d9'; disc(c, at(p.x), 4, 2); }
+  if (!respawn) { c.fillStyle = '#ff6a4f'; const x = at(ship.x), d = ship.face * 6; poly(c, [x - d, 3, x + d, 8.5, x - d, 14]); }
+}
+
+// ---------- Screens ----------
+function toTitle() {
+  state = 'title'; letGo(); build(save.mission);
+  $('card').hidden = $('hud').hidden = true; $('title').hidden = false; $('tip').classList.remove('on');
+  $('play').textContent = save.mission > 1 ? `Play mission ${save.mission}` : 'Play';
+  $('restart').hidden = save.mission < 2;
+  $('sub').textContent = save.saved ? `You have saved ${save.saved} ${save.saved === 1 ? 'person' : 'people'} so far.` : 'Blast the robot tanks. Bring everyone home.';
+  resize(); poseTitle(0);
+}
+// A little scene behind the title: your ship at work over the first house
+function poseTitle(dt) {
+  time += dt;
+  const x = houses[0].x + 80, wide = Math.min(viewW * .5, 330);
+  cam = x - viewW / 2;
+  const room = (GY - $('name').getBoundingClientRect().bottom) / S;
+  ship.kind = save.ship; ship.x = x + Math.sin(time * .7) * 34; ship.y = land(x) - clamp(room - 62, 78, 150);
+  ship.tilt = Math.cos(time * .7) * .08; ship.beam = 1; ship.face = 1;
+  wings = [];
+  if (!tanks.titled) { tanks = [newTank('small', x + wide * .72)]; tanks.titled = true; }
+  tanks[0].x = x + wide * .72; tanks[0].aim = -2.6 + Math.sin(time) * .12; tanks[0].vx = 0;
+  people = people.filter(p => Math.abs(p.x - x) < 130);
+}
+function start(n) {
+  wakeAudio(); document.activeElement?.blur();
+  state = 'play'; letGo(); build(n); hudSeen = ''; tipUntil = 0; lesson = 0; $('tip').classList.remove('on');
+  $('title').hidden = $('card').hidden = true; $('hud').hidden = false;
+  resize(); cam = -30;
+  if (n > 1) say(`Mission ${n}: ${place.name}` + (n % 3 === 0 ? '. Look out for the giant tank!' : n === 2 || n === 4 ? '. A friend is flying with you!' : ''), 3.4);
+}
+let cardAct;
+function card(title, text, go, act) {
+  letGo(); $('cardH').textContent = title; $('cardP').textContent = text; $('cardGo').textContent = go; cardAct = act;
+  $('cardSound').textContent = save.mute ? 'Turn sound on' : 'Turn sound off';
+  $('tip').classList.remove('on'); $('card').hidden = false;
+}
+function pause() {
+  if (state !== 'play') return;
+  state = 'pause';
+  card('Paused', `Mission ${mission}, ${place.name}. ${need - got} still to bring home, ${spares} spare ${spares === 1 ? 'ship' : 'ships'} left.`, 'Keep flying', resume);
+}
+function resume() { state = 'play'; $('card').hidden = true; wakeAudio(); document.activeElement?.blur(); }
+function win() {
+  state = 'won'; winTimer = 0;
+  card('Everyone is home!', `You brought ${need} people back from ${place.name}. That makes ${save.saved} saved in all.`, `Fly mission ${mission + 1}`, () => start(mission + 1));
+}
+function lose() {
+  state = 'lost';
+  card('Out of ships', got ? `You still got ${got} ${got === 1 ? 'person' : 'people'} home. The other ${need - got} are counting on you.` : 'Everyone landed safely, and they are still counting on you.', 'Try again', () => start(mission));
+}
+$('play').onclick = () => start(save.mission);
+$('restart').onclick = () => start(1);
+$('pauseBtn').onclick = pause;
+$('cardGo').onclick = () => cardAct();
+$('cardQuit').onclick = toTitle;
+$('cardSound').onclick = () => { save.mute = !save.mute; store(); if (!save.mute) wakeAudio(); $('cardSound').textContent = save.mute ? 'Turn sound on' : 'Turn sound off'; };
+
+SHIPS.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.className = 'ship'; b.setAttribute('role', 'radio');
+  b.innerHTML = `<canvas width="276" height="162"></canvas><b>${s.name}</b><span>${s.note.replace(', ', '<br>')}</span>`;
+  const c = b.firstChild.getContext('2d'); c.setTransform(2.4, 0, 0, 2.4, 147, 82); drawShip(c, i);
+  b.onclick = () => { save.ship = i; store(); mark(); };
+  $('ships').append(b);
+});
+const mark = () => [...$('ships').children].forEach((b, i) => b.setAttribute('aria-checked', i === save.ship));
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - last) / 1000 || 0, .04); last = now;
+  if (dt <= 0) return;
+  if (state === 'title') poseTitle(dt);
+  else if (state === 'play') { update(dt); }
+  else if (state === 'won') { time += dt; moveBits(dt); }
+  render();
+  if (state !== 'title') drawHud();
+}
+mark(); toTitle(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
