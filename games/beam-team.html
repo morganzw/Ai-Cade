@@ -454,7 +454,7 @@ function update(dt) {
         if (ship.unload <= 0) {
           ship.unload = .24;
           const p = ship.aboard.pop();
-          p.mode = 'land'; p.x = ship.x + rand(-14, 14); p.y = ship.y + 20; p.spot = 40 + (got % 8) * 17 + Math.floor(got / 8) * 7;
+          p.mode = 'land'; p.x = ship.x + rand(-14, 14); p.y = ship.y + 20;
           people.push(p); got++; save.saved++; sfx.home(got);
           if (got >= need) { winTimer = 2.6; save.mission = Math.max(save.mission, mission + 1); sfx.win(); say('Everyone is home!', 3); shells = []; }
           store();
@@ -496,10 +496,12 @@ function update(dt) {
       p.y = Math.min(0, p.y + 260 * dt);
       if (p.y === 0) p.mode = 'home';
     } else if (p.mode === 'home') {
-      const d = p.spot - p.x; p.run = Math.abs(d) > 3 ? Math.sign(d) : 0; p.x += p.run * 60 * dt;
+      // Straight in through the hospital door, so nobody at the base looks like they still need a lift
+      const d = 9 - p.x; p.run = Math.sign(d); p.x += p.run * 130 * dt;
+      if (Math.abs(d) < 5) p.mode = 'in';
     }
   }
-  people = people.filter(p => p.mode !== 'aboard');
+  people = people.filter(p => p.mode !== 'aboard' && p.mode !== 'in');
 
   for (const t of tanks) {
     const k = TANKS[t.kind], dx = ship.x - t.x, near = !respawn && Math.abs(dx) < 520;
@@ -622,7 +624,7 @@ function drawRidge(layer, drift, color) {
 function drawPerson(c, p) {
   const swing = Math.sin(time * 9 + p.ph), walking = p.run;
   c.save(); c.translate(p.x, p.y);
-  if (p.mode === 'home' && !p.run) c.translate(0, -Math.abs(Math.sin(time * 5 + p.ph)) * 6);
+  const safe = p.mode === 'home' || p.mode === 'land'; // arms down and a green tick: no help needed
   if (p.mode === 'beam') c.rotate(p.t * 7);
   if (p.mode === 'fall' && p.vy > 0) {
     c.fillStyle = p.shirt; c.beginPath(); c.arc(0, -42, 19, Math.PI, 0); c.fill();
@@ -632,10 +634,17 @@ function drawPerson(c, p) {
   const leg = walking ? swing * 4 : 2.6;
   c.beginPath(); c.moveTo(0, -9); c.lineTo(-leg, -1); c.moveTo(0, -9); c.lineTo(leg, -1); c.stroke();
   c.strokeStyle = p.skin; c.lineWidth = 2.8;
-  c.beginPath(); c.moveTo(-3, -16); c.lineTo(-8, -23 - swing * 2.4); c.moveTo(3, -16); c.lineTo(8, -23 + swing * 2.4); c.stroke();
+  c.beginPath();
+  if (safe) { c.moveTo(-4, -16); c.lineTo(-7, -9 + swing); c.moveTo(4, -16); c.lineTo(7, -9 - swing); }
+  else { c.moveTo(-3, -16); c.lineTo(-8, -23 - swing * 2.4); c.moveTo(3, -16); c.lineTo(8, -23 + swing * 2.4); }
+  c.stroke();
   c.fillStyle = p.shirt; box(c, -4.5, -19, 9, 11, 3);
   c.fillStyle = p.skin; disc(c, 0, -23.5, 4.6);
   c.fillStyle = '#2b1426'; c.beginPath(); c.arc(0, -24.5, 4.7, Math.PI, 0); c.fill();
+  if (safe) {
+    c.fillStyle = '#12a69a'; disc(c, 0, -38, 6.5); c.strokeStyle = '#fff'; c.lineWidth = 2.2;
+    c.beginPath(); c.moveTo(-3, -38); c.lineTo(-.8, -35.5); c.lineTo(3.2, -40.5); c.stroke();
+  }
   c.restore();
 }
 
