@@ -144,7 +144,7 @@ const TANKS = {
 // ---------- Screen ----------
 let W = 0, H = 0, dpr = 1, F = 300, dashY = 0, horizon = 0, inset = { t: 0, b: 0, l: 0, r: 0 };
 // One slider for each track. v is its speed, from -1 (full reverse) to 1 (full ahead).
-const newSlider = () => ({ x: 0, y: 0, w: 0, h: 0, v: 0, id: null, from: 0, start: 0, at: 0, roll: 0 });
+const newSlider = () => ({ x: 0, y: 0, w: 0, h: 0, v: 0, id: null, from: 0, start: 0, out: 0, squeeze: 0, roll: 0 });
 const left = newSlider(), right = newSlider(), radar = { x: 0, y: 0, r: 0 }, boostAt = { x: 0, y: 0, r: 0 };
 const probe = document.createElement('div');
 probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:var(--st) var(--sr) var(--sb) var(--sl)';
@@ -272,12 +272,16 @@ function build(n) {
 const keys = new Set();
 const thumbs = new Set(); // touches holding BOOST
 const near = (e, b, extra) => Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r + extra;
-// Pressing both thumbs down together fires, and holding them keeps firing. Put them down one
-// after the other to drive without shooting.
-const TOGETHER = 350;
+// Sliding both thumbs toward each other fires, and keeping them there keeps firing.
+// squeeze is how far a thumb has moved inward, in pixels.
+const SQUEEZE = 24;
+let squeezing = false;
+function checkSqueeze() {
+  const need = squeezing ? SQUEEZE * .55 : SQUEEZE; // a little slack, so it doesn't flicker
+  squeezing = left.id !== null && right.id !== null && left.squeeze > need && right.squeeze > need;
+}
 const travel = s => s.h / 2 - s.w * .42;
-const bothDown = () => left.id !== null && right.id !== null && Math.abs(left.at - right.at) < TOGETHER;
-const firing = () => keys.has('Space') || bothDown();
+const firing = () => keys.has('Space') || squeezing;
 const boostHeld = () => keys.has('ShiftLeft') || keys.has('ShiftRight') || thumbs.size > 0;
 
 cv.addEventListener('pointerdown', e => {
@@ -289,20 +293,23 @@ cv.addEventListener('pointerdown', e => {
   // Each thumb gets the slider on its own side, wherever it lands
   const s = e.clientX < W / 2 ? left : right;
   if (s.id !== null) return;
-  Object.assign(s, { id: e.pointerId, from: s.v, start: e.clientY, at: performance.now() });
+  Object.assign(s, { id: e.pointerId, from: s.v, start: e.clientY, out: e.clientX, squeeze: 0 });
 });
 cv.addEventListener('pointermove', e => {
   for (const s of [left, right]) if (s.id === e.pointerId) {
-    // A slider moves with the thumb and stays where you leave it, so a quick press never changes your speed
+    // Measured from the furthest out this thumb has been, so where it first lands doesn't matter
+    const inward = s === left ? 1 : -1;
+    if ((e.clientX - s.out) * inward < 0) s.out = e.clientX;
+    s.squeeze = (e.clientX - s.out) * inward; checkSqueeze();
     const dy = s.start - e.clientY, slack = 5;
     if (Math.abs(dy) < slack && s.v === s.from) return;
     const v = clamp(s.from + (dy - Math.sign(dy) * slack) / travel(s), -1, 1);
     s.v = Math.abs(v) < .09 ? 0 : v; // easy to find "stop"
   }
 });
-const lift = e => { for (const s of [left, right]) if (s.id === e.pointerId) s.id = null; thumbs.delete(e.pointerId); };
+const lift = e => { for (const s of [left, right]) if (s.id === e.pointerId) { s.id = null; s.squeeze = 0; } checkSqueeze(); thumbs.delete(e.pointerId); };
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(type, lift);
-const letGo = () => { left.id = right.id = null; thumbs.clear(); keys.clear(); };
+const letGo = () => { left.id = right.id = null; left.squeeze = right.squeeze = 0; squeezing = false; thumbs.clear(); keys.clear(); };
 
 const DRIVE = ['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS', 'Space', 'ShiftLeft', 'ShiftRight'];
 addEventListener('keydown', e => {
@@ -329,7 +336,7 @@ const LESSONS = [
 function teach() {
   if (mission !== 1 || lesson >= LESSONS.length || time < tipUntil) return;
   if (LESSONS[lesson][0]()) { lesson++; return; }
-  if (lesson > 1 && !got && target()) say(touch ? 'Press both thumbs down together to fire!' : 'Press Space to fire! Your boosters chase the tank', .4);
+  if (lesson > 1 && !got && target()) say(touch ? 'Slide your thumbs toward each other to fire!' : 'Press Space to fire! Your boosters chase the tank', .4);
   else say(LESSONS[lesson][1](), .4);
 }
 
@@ -395,7 +402,15 @@ function update(dt) {
   const kind = SHIPS[ship.kind];
 
   const key = (up, down) => (keys.has(up) ? 1 : 0) - (keys.has(down) ? 1 : 0);
-  left.v = clamp(left.v + key('KeyW', 'KeyS') * dt * 2.2, -1, 1); right.v = clamp(right.v + key('ArrowUp', 'ArrowDown') * dt * 2.2, -1, 1);
+  for (const [s, k] of [[left, key('KeyW', 'KeyS')], [right, key('ArrowUp', 'ArrowDown')]]) {
+    if (k) s.v = clamp(s.v + k * dt * 4, -1, 1);
+    else if (s.id === null) {
+      // Let go and the lever springs back to stop. BOOST shoves a free lever forward instead, so a
+      // thumb can leave its lever to press the button without swinging the ship round.
+      const rest = ship.boost ? 1 : 0;
+      s.v += (rest - s.v) * (1 - Math.exp(-dt * 13)); if (Math.abs(s.v - rest) < .02) s.v = rest;
+    }
+  }
 
   if (respawn) {
     if ((respawn -= dt) <= 0) {
@@ -412,7 +427,7 @@ function update(dt) {
     // The two tracks together set the speed. The gap between them turns the ship, on the spot if they oppose.
     const pull = (left.v + right.v) / 2, gap = (left.v - right.v) / 2, even = .08;
     const turn = Math.sign(gap) * Math.max(0, Math.abs(gap) - even) / (1 - even); // nearly level thumbs drive straight
-    const want = kind.speed * (hot ? Math.max(1, pull + .6) * 2 : pull * (pull < 0 ? .7 : 1));
+    const want = kind.speed * (hot ? 2.1 : pull * (pull < 0 ? .7 : 1));
     ship.speed += (want - ship.speed) * (1 - Math.exp(-dt * (hot ? 4 : 2.6)));
     ship.lean += (turn - ship.lean) * (1 - Math.exp(-dt * 8));
     ship.yaw = wrap(ship.yaw + ship.lean * 1.9 * dt);
@@ -826,7 +841,7 @@ function drawCockpit() {
 }
 // The slot of each slider is a tank track that rolls as fast as that side is going
 function drawSlider(s, color) {
-  const { x, y, w, h } = s, top = y - h / 2, tw = w * .62, hot = bothDown() || keys.has('Space');
+  const { x, y, w, h } = s, nudge = (s === left ? 1 : -1) * clamp(s.squeeze * .5, 0, 16), top = y - h / 2, tw = w * .62, hot = squeezing || keys.has('Space');
   g.fillStyle = '#6b4a5e'; box(g, x - tw / 2 - 7, top - 5, tw + 14, h + 10, tw * .45);
   g.save(); g.beginPath(); g.roundRect(x - tw / 2, top, tw, h, tw * .36); g.clip();
   g.fillStyle = '#1a0b17'; g.fillRect(x - tw / 2, top, tw, h);
@@ -835,12 +850,14 @@ function drawSlider(s, color) {
   g.restore();
   // The mark for "stop"
   g.fillStyle = CREAM; for (const d of [-1, 1]) poly(g, [x + d * (tw / 2 + 9), y, x + d * (tw / 2 - 1), y - 6, x + d * (tw / 2 - 1), y + 6]);
+  g.save(); g.translate(nudge, 0);
   const hy = y - s.v * travel(s), hh = w * .72, down = s.id !== null ? 2 : 0;
   g.fillStyle = INK; box(g, x - w / 2 - 4, hy - hh / 2 - 2, w + 8, hh + 10, 17);
   g.fillStyle = '#d9bd94'; box(g, x - w / 2, hy - hh / 2 + 4, w, hh, 14);
   g.fillStyle = hot ? '#ff6a4f' : CREAM; box(g, x - w / 2, hy - hh / 2 + down, w, hh - 2, 14);
-  if (hot) { g.fillStyle = CREAM; g.font = `800 ${Math.round(w * .29)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FIRE', x, hy + down); return; }
+  if (hot) { g.fillStyle = CREAM; g.font = `800 ${Math.round(w * .29)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FIRE', x, hy + down); g.restore(); return; }
   g.fillStyle = color; for (const d of [-1, 1]) poly(g, [x - w * .2, hy + down + d * 6, x + w * .2, hy + down + d * 6, x, hy + down + d * (6 + w * .16)]);
+  g.restore();
 }
 function drawRadar() {
   const { x, y, r } = radar, range = EDGE * .95, dot = (o, c, s) => {
