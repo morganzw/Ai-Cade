@@ -208,10 +208,15 @@ const sfx = {
 let state = 'title', time = 0, last = 0;
 let mission, place, L, people, tanks, shots, shells, bits, houses, ship, wings, spares, cam, shake, need, got, reinforce, winTimer, respawn;
 const PAD = 200, PAD_HALF = 95;
+// There is a base at each end, so flying on to the right always leads somewhere.
+// People and tanks stay between 0 and L. The far base sits beyond that, and END is the edge of the map.
+let END = 0, FAR = 0;
+const nearestPad = x => Math.abs(x - PAD) <= Math.abs(x - FAR) ? PAD : FAR;
+const atPad = x => Math.abs(x - nearestPad(x)) < PAD_HALF;
 
-// Height of the land at x. The base on the left is flat.
+// Height of the land at x. It is flat around both bases.
 function land(x) {
-  const k = clamp((x - 340) / 260, 0, 1), s = k * k * (3 - 2 * k);
+  const k = Math.min(clamp((x - 340) / 260, 0, 1), clamp((END - 340 - x) / 260, 0, 1)), s = k * k * (3 - 2 * k);
   return -s * (26 + 17 * Math.sin(x / 171 + mission) + 9 * Math.sin(x / 73 + mission * 2));
 }
 
@@ -222,14 +227,14 @@ function newTank(kind, x) {
   return { kind, x, home: x, dir: -1, hp: k.hp, max: k.hp, aim: -2.4, cool: rand(.1, .5), warn: 0, hit: 0, roll: 0,
     rider: kind === 'cage' ? newPerson(x) : null };
 }
-function newShip() {
+function newShip(x = PAD) {
   const s = SHIPS[save.ship];
-  return { kind: save.ship, x: PAD, y: -110, vx: 0, vy: 0, face: 1, tilt: 0, hearts: s.hearts, safe: 2, cool: 0, aboard: [], unload: 0, fix: 0, beam: 0, fuel: 1, boost: false };
+  return { kind: save.ship, x, y: -110, vx: 0, vy: 0, face: x === PAD ? 1 : -1, tilt: 0, hearts: s.hearts, safe: 2, cool: 0, aboard: [], unload: 0, fix: 0, beam: 0, fuel: 1, boost: false };
 }
 
 function build(n) {
   mission = n; place = PLACES[(n - 1) % PLACES.length];
-  L = Math.min(2000 + n * 260, 4200);
+  L = Math.min(2000 + n * 260, 4200); END = L + 480; FAR = END - PAD;
   people = []; tanks = []; shots = []; shells = []; bits = []; houses = [];
   const groups = Math.min(2 + Math.ceil(n / 2), 6);
   const total = Math.min(5 + n, 15);
@@ -326,7 +331,7 @@ function steer() {
 let tipUntil = 0, lesson = 0;
 function say(text, secs = 3) { $('tip').textContent = text; $('tip').classList.add('on'); tipUntil = time + secs; }
 const touch = matchMedia('(pointer: coarse)').matches;
-const rocketTip = () => (touch ? 'Hold BOOST' : 'Hold Shift') + ' to rocket back to the base on the left';
+const rocketTip = () => (touch ? 'Hold BOOST' : 'Hold Shift') + ' and follow the BASE arrow';
 const LESSONS = [
   [() => ship.x > 420, () => touch ? 'Drag your left thumb to fly right' : 'Fly right with the arrow keys'],
   [() => ship.aboard.length > 0 || got > 0, () => 'Fly low over people to beam them up'],
@@ -406,7 +411,7 @@ function update(dt) {
     if (respawn <= 0) {
       respawn = 0;
       if (!spares) return lose();
-      spares--; const old = ship; ship = newShip(); ship.kind = old.kind;
+      spares--; const old = ship; ship = newShip(nearestPad(old.x)); ship.kind = old.kind;
     }
   } else {
     let [sx, sy] = steer();
@@ -425,7 +430,7 @@ function update(dt) {
     const ease = 1 - Math.exp(-dt * 6.5);
     ship.vx += (sx * kind.speed - ship.vx) * ease;
     ship.vy += (sy * kind.speed * .85 - ship.vy) * ease;
-    ship.x = clamp(ship.x + ship.vx * dt, 30, L - 30);
+    ship.x = clamp(ship.x + ship.vx * dt, 30, END - 30);
     const low = land(ship.x) - 40, high = Math.max(skyTop + (H > W ? 135 : 105), -640);
     ship.y = clamp(ship.y + ship.vy * dt, high, low);
     if (Math.abs(sx) > .2) ship.face = Math.sign(sx);
@@ -443,18 +448,18 @@ function update(dt) {
       let left = room;
       for (const p of people) if (p.mode === 'wait' && Math.abs(p.x - ship.x) < 48) {
         if (left-- > 0) { p.mode = 'beam'; p.t = 0; p.x0 = p.x; p.y0 = p.y; sfx.up(); }
-        else if (time > tipUntil) say('Full! Take them back to the base', 1.6);
+        else if (time > tipUntil) say('Full! Follow the BASE arrow', 1.6);
       }
     }
     // Drop people off and patch up at the base
-    if (Math.abs(ship.x - PAD) < PAD_HALF && ship.y > -190) {
+    if (atPad(ship.x) && ship.y > -190) {
       ship.unload -= dt; ship.fix -= dt;
       if (ship.aboard.length) {
         ship.beam = .2;
         if (ship.unload <= 0) {
           ship.unload = .24;
           const p = ship.aboard.pop();
-          p.mode = 'land'; p.x = ship.x + rand(-14, 14); p.y = ship.y + 20;
+          p.mode = 'land'; p.x = ship.x + rand(-14, 14); p.y = ship.y + 20; p.door = ship.x < L / 2 ? 9 : END - 9;
           people.push(p); got++; save.saved++; sfx.home(got);
           if (got >= need) { winTimer = 2.6; save.mission = Math.max(save.mission, mission + 1); sfx.win(); say('Everyone is home!', 3); shells = []; }
           store();
@@ -465,7 +470,7 @@ function update(dt) {
 
   // Friends fly in formation
   for (const w of wings) {
-    const lead = respawn ? { x: PAD, y: -140, face: 1 } : ship, side = w.slot ? 1 : -1;
+    const lead = respawn ? { x: nearestPad(ship.x), y: -140, face: ship.face } : ship, side = w.slot ? 1 : -1;
     const tx = lead.x - lead.face * (74 + w.slot * 34), ty = Math.min(lead.y + side * -46 + Math.sin(time * 2 + w.slot) * 7, land(w.x) - 52);
     const nx = w.x + (tx - w.x) * (1 - Math.exp(-dt * (ship.boost ? 7 : 3))), ny = w.y + (ty - w.y) * (1 - Math.exp(-dt * 3));
     w.tilt = clamp((nx - w.x) / dt / 900, -.3, .3);
@@ -497,7 +502,7 @@ function update(dt) {
       if (p.y === 0) p.mode = 'home';
     } else if (p.mode === 'home') {
       // Straight in through the hospital door, so nobody at the base looks like they still need a lift
-      const d = 9 - p.x; p.run = Math.sign(d); p.x += p.run * 130 * dt;
+      const d = p.door - p.x; p.run = Math.sign(d); p.x += p.run * 130 * dt;
       if (Math.abs(d) < 5) p.mode = 'in';
     }
   }
@@ -523,7 +528,7 @@ function update(dt) {
       t.aim += (up - t.aim) * (1 - Math.exp(-dt * 5));
     }
     // Tanks only fire from on screen, and their barrel glows first, so every shot can be dodged.
-    if (near && onScreen(t.x, -20) && !winTimer && Math.abs(ship.x - PAD) > PAD_HALF) {
+    if (near && onScreen(t.x, -20) && !winTimer && !atPad(ship.x)) {
       if (t.warn > 0) {
         t.warn -= dt;
         if (t.warn <= 0) {
@@ -581,7 +586,7 @@ function update(dt) {
     }
   }
 
-  const goal = clamp((respawn ? (respawn > 1 ? ship.x : PAD) : ship.x + ship.face * viewW * .1) - viewW / 2, -30, Math.max(-30, L + 30 - viewW));
+  const goal = clamp((respawn ? (respawn > 1 ? ship.x : nearestPad(ship.x)) : ship.x + ship.face * viewW * .1) - viewW / 2, -30, Math.max(-30, END + 30 - viewW));
   cam += (goal - cam) * (1 - Math.exp(-dt * 3.2));
   teach();
 
@@ -777,6 +782,7 @@ function render() {
   const a = cam - 30, b = cam + viewW + 30, deep = (H - GY) / S + 30;
   for (const h of houses) if (onScreen(h.x, 60)) drawHouse(h);
   if (cam < 420) drawBase();
+  if (cam + viewW > END - 420) { g.save(); g.translate(END, 0); g.scale(-1, 1); drawBase(); g.restore(); }
   const ground = (drop, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(a, deep); for (let x = a; x <= b + 9; x += 9) g.lineTo(x, land(x) + drop); g.lineTo(b + 9, deep); g.fill(); };
   ground(2, place.top); ground(11, place.ground); ground(62, place.earth);
 
@@ -810,7 +816,25 @@ function render() {
   }
 
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (state === 'play') drawGuide();
   if (state === 'play' && touch) drawControls();
+}
+// Points to whoever needs you next, or to the nearest base when you are full, while they are out of view
+function drawGuide() {
+  if (respawn || winTimer) return;
+  let goal = nearestPad(ship.x), name = 'BASE';
+  if (ship.aboard.length < SHIPS[ship.kind].seats) {
+    const near = [...people.filter(p => p.mode === 'wait' || p.mode === 'fall'), ...tanks.filter(t => t.rider)]
+      .sort((a, b) => Math.abs(a.x - ship.x) - Math.abs(b.x - ship.x))[0];
+    if (near) { goal = near.x; name = 'HELP!'; }
+  }
+  if (onScreen(goal, -20)) return;
+  const c = getComputedStyle(probe), s = goal > cam + viewW / 2 ? 1 : -1, n = calm ? 0 : Math.sin(time * 7) * 4;
+  const x = s > 0 ? W - parseFloat(c.paddingRight) - 28 : parseFloat(c.paddingLeft) + 28, y = GY * .5;
+  g.fillStyle = name === 'BASE' ? '#12a69a' : '#e8432e'; g.strokeStyle = '#fff4d9'; g.lineWidth = 3; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(x + s * (14 + n), y); g.lineTo(x - s * (12 - n), y - 21); g.lineTo(x - s * (12 - n), y + 21); g.closePath(); g.fill(); g.stroke();
+  g.font = '800 14px Futura,"Avenir Next",system-ui,sans-serif'; g.textAlign = s > 0 ? 'right' : 'left'; g.textBaseline = 'middle';
+  g.lineWidth = 5; g.strokeStyle = '#2b1426'; g.strokeText(name, x + s * 14, y + 36); g.fillStyle = '#fff4d9'; g.fillText(name, x + s * 14, y + 36);
 }
 function drawControls() {
   const f = fireSpot(), b = boostSpot(), pressed = firing();
@@ -840,10 +864,10 @@ function drawHud() {
     $('seats').textContent = `Aboard ${ship.aboard.length}/${s.seats}`;
     $('saved').textContent = `Home ${got}/${need}`;
   }
-  const m = $('map'), c = m.getContext('2d'), w = m.width / dpr, at = x => 4 + x / L * (w - 8);
+  const m = $('map'), c = m.getContext('2d'), w = m.width / dpr, at = x => 4 + x / END * (w - 8);
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, 16);
   c.fillStyle = '#6b4a5e'; box(c, 0, 7, w, 3, 1.5);
-  c.fillStyle = '#12a69a'; c.fillRect(at(PAD) - 6, 3, 12, 11);
+  c.fillStyle = '#12a69a'; for (const x of [PAD, FAR]) c.fillRect(at(x) - 6, 3, 12, 11);
   for (const t of tanks) { c.fillStyle = t.rider ? '#fff4d9' : '#f5b72e'; const r = t.kind === 'boss' ? 5 : 3; c.fillRect(at(t.x) - r, 10 - r, r * 2, r + 2); }
   for (const p of people) if (p.mode === 'wait' || p.mode === 'fall') { c.fillStyle = '#fff4d9'; disc(c, at(p.x), 4, 2); }
   if (!respawn) { c.fillStyle = '#ff6a4f'; const x = at(ship.x), d = ship.face * 6; poly(c, [x - d, 3, x + d, 8.5, x - d, 14]); }
