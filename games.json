@@ -6,7 +6,9 @@
   {"name":"Candy Monster Drive","versions":[{"label":"Candy Monster Drive 2","file":"candy2","artifact":"9P2yFMRH5iPtZwrx23Bsuy"},{"label":"The first one","file":"candy1","artifact":"SPbSHSNCmXMU39gCnjXFWN"}]},
   {"name":"Balloon Splat","versions":[{"label":"Original","file":"balloon","artifact":"Jyc2HmoJtAN9QSTQ6uzP2t"},{"label":"2D","file":"balloon-2d","artifact":"HhmA5uFiDoDbGr3kcbnofU"},{"label":"Pixel","file":"balloon-pixel","artifact":"EtkQVV87d9MUDJHD2sRRhn"}]},
   {"name":"Pumpkin Splat","versions":[{"file":"pumpkin","artifact":"SJ33L6hzVLxKy7z36qQTXT"}]},
-  {"name":"Cats in Space Making Pizzas","versions":[{"file":"cats-pizza","artifact":"13uhnLJadzTmTBL5r9cmRx"}]}
+  {"name":"Cats in Space Making Pizzas","versions":[{"file":"cats-pizza","artifact":"13uhnLJadzTmTBL5r9cmRx"}]},
+  {"name":"Beam Team Cockpit","versions":[{"file":"beam-team-cockpit"}]},
+  {"name":"Beam Team","versions":[{"file":"beam-team"}]}
  ]},
  {"title": "Puzzles & board games", "games": [
   {"name":"Maze Builder","versions":[{"file":"maze","artifact":"4cjsUxeJW6MftLSg2Z7xxi"}]},
